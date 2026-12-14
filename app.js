@@ -659,6 +659,11 @@ export async function launch(bytes) {
 
   $('#audible').onclick=()=>enter(true)
   $('#silent').onclick=()=>enter(false)
+  // Réessayer dans le geste même si Safari a laissé resume() en attente.
+  // Les commandes explicites gardent la priorité, notamment le choix du silence.
+  document.addEventListener('click',e=>{
+    if(e.isTrusted&&!e.target.closest('#sound,#audible,#silent'))sound.retry()
+  },true)
   $('#sound').onclick=()=>{
     save('silent',sound.active?'1':'0')
     if(sound.active)sound.disable()

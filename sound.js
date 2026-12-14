@@ -1,25 +1,90 @@
 import { cues } from './timing.js'
 
-// Partition et timbres originaux, entièrement synthétisés sur l’appareil.
-// En ré majeur, la boîte à musique laisse la dernière phrase en suspens.
+// « Neige aux fenêtres » · miniature originale en ré majeur, à six croches.
+// Chaque mesure contient le voicing de la main gauche puis les entrées
+// du chant en couples (croche, note MIDI). Une dernière mesure respire
+// sur la dominante avant la reprise. Aucun enregistrement ni son distant.
 const score = [
-  { strings: [147, 220, 370], notes: [880, 740, 659] },
-  { strings: [123.47, 185, 293.66], notes: [] },
-  { strings: [196, 246.94, 370], notes: [587.33, 740, 494] },
-  { strings: [164.81, 220, 329.63], notes: [440, 554.37, 659] }
+  [[50,57,62,66], [0,69, 3,73, 4,74]],       // Dmaj7
+  [[49,57,64,69], [0,76, 2,73, 3,69]],
+  [[47,54,62,66], [0,71, 3,69, 5,66]],
+  [[42,49,57,64], [0,64, 3,66]],
+  [[43,50,59,62], [0,67, 2,69, 3,71, 5,74]],
+  [[42,50,57,62], [0,69, 3,66]],
+  [[40,47,55,62], [0,64, 2,66, 3,67, 5,71]],
+  [[45,52,59,61], [0,69, 4,64]],
+  [[50,57,62,66], [0,69, 2,73, 3,74, 5,76]],
+  [[49,57,64,69], [0,78, 3,76, 4,73]],
+  [[47,54,61,66], [0,74, 2,73, 3,71]],
+  [[45,52,60,66], [0,69, 3,66]],
+  [[43,50,57,59], [0,71, 2,69, 3,67, 5,62]],
+  [[43,50,58,64], [0,64, 3,67]],
+  [[45,52,57,61], [0,69, 3,64, 4,61]],
+  [[50,57,62,66], [0,62]],
+  [[47,54,62,66], [0,66, 1,69, 3,71, 5,73]],
+  [[42,49,57,61], [0,73, 3,69, 5,66]],
+  [[43,50,59,62], [0,67, 2,71, 3,74]],
+  [[50,57,62,66], [0,76, 2,74, 3,69]],
+  [[40,47,55,62], [0,71, 2,74, 3,78, 5,76]],
+  [[42,49,57,61], [0,73, 3,69]],
+  [[43,50,59,66], [0,71, 2,69, 3,67]],
+  [[45,52,57,62], [0,64, 3,61, 5,64]],
+  [[50,57,62,66], [0,69, 3,73, 4,74]],
+  [[49,57,64,69], [0,76, 2,73, 3,69]],
+  [[47,54,62,66], [0,71, 3,74, 4,78]],
+  [[45,52,60,66], [0,76, 3,72, 5,69]],
+  [[43,50,59,62], [0,71, 2,69, 3,67]],
+  [[43,50,58,64], [0,64, 3,67, 5,70]],
+  [[45,52,57,61], [0,69, 2,64, 3,61, 5,64]],
+  [[50,57,62,66], [0,62]]
 ]
+const chimeNotes = new Map([
+  [0,[4,86]], [3,[3,78]], [5,[0,81]], [7,[3,76]], [9,[0,90]], [10,[3,83]],
+  [15,[1,81]], [18,[3,86]], [21,[3,81]], [24,[4,86]], [26,[3,86]], [29,[3,79]], [31,[2,78]]
+])
+const hzOf = key => 440 * 2 ** ((key - 69) / 12)
+
+// Piano feutré. Deux cordes légèrement désaccordées, partiels étirés et
+// amortissement plus rapide dans l'aigu. Une seule synthèse par touche.
+function feltPiano(ac, key) {
+  const hz = hzOf(key), rate = 24000
+  const buffer = ac.createBuffer(1, 4 * rate, rate)
+  const data = buffer.getChannelData(0)
+  const stretch = .00013 + Math.abs(key - 55) * .000005
+  const damping = (hz / 330) ** .34
+  for (const [k,level,decay] of [
+    [1,.68,.99],[1.0013,.27,.68],[2,.36,1.42],[1.9981,.115,.96],
+    [3,.155,2.1],[4,.084,3.8],[5,.058,6],[7,.028,13],[9,.014,19]
+  ]) {
+    const w = Math.PI * 2 * hz * k * Math.sqrt(1 + stretch * (k*k - 1)) / rate
+    const r = Math.exp(-decay * damping / rate)
+    const a = 2 * Math.cos(w) * r, b = r * r
+    let x = 0, y = -Math.sin(w) * level
+    for (let i=0;i<data.length;i++) {
+      const z = a*x - b*y
+      data[i] += z
+      y=x
+      x=z
+    }
+  }
+  for (let i=0;i<data.length;i++) {
+    data[i] *= Math.min(1,i/140,(data.length-1-i)/2600)
+  }
+  return buffer
+}
 
 export function createSound(onChange = () => {}) {
   let context, output, bed, foley, noise
   let requested = false, hidden = false, active = false, hushed = false
-  let timer, nextBar, bar
+  let timer, pause, lastTick, silentSince, stuck=false
+  let nextBar=0, bar=0, filmEnd=0
+  const keys = new Map()
   const music = new Set()
   const effects = new Set()
 
   function prepare() {
     const Audio = window.AudioContext || window.webkitAudioContext
     const ac = new Audio()
-    context = ac
     output = ac.createGain()
     output.gain.value = 0
     output.connect(ac.destination)
@@ -27,7 +92,11 @@ export function createSound(onChange = () => {}) {
     foley = ac.createGain()
     bed.connect(output)
     foley.connect(output)
+    context = ac
+    ac.onstatechange = () => { if (ac === context) sync() }
+  }
 
+  function acoustics(ac) {
     // Grains de papier et frottements, filtrés différemment à chaque geste.
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
     const samples = noise.getChannelData(0)
@@ -35,6 +104,7 @@ export function createSound(onChange = () => {}) {
 
     // Petite pièce feutrée. Deux réponses distinctes donnent une largeur
     // stéréo, sans décaler le son direct ni emprunter d'enregistrement.
+    if (!ac.createConvolver) return
     const room = ac.createConvolver()
     const impulse = ac.createBuffer(2, Math.floor(ac.sampleRate * 0.94), ac.sampleRate)
     for (let side = 0; side < 2; side++) {
@@ -52,7 +122,6 @@ export function createSound(onChange = () => {}) {
     bed.connect(room)
     foley.connect(room)
     room.connect(output)
-    ac.onstatechange = sync
   }
 
   // Les enveloppes et les départs suivent la même horloge audio.
@@ -99,21 +168,59 @@ export function createSound(onChange = () => {}) {
     voice(group, t, 0.058, 2400, volume * 0.32, 0.002, 'noise', 800)
   }
 
+  function piano(t, midi, level, hold) {
+    if (!keys.has(midi)) keys.set(midi, feltPiano(context, midi))
+    const source = context.createBufferSource(), gain = context.createGain()
+    source.buffer = keys.get(midi)
+    gain.gain.setValueAtTime(level, t)
+    gain.gain.setTargetAtTime(0, t + hold, .13)
+    source.connect(gain)
+    gain.connect(bed)
+    source.onended = () => {
+      music.delete(source)
+      source.disconnect()
+      gain.disconnect()
+    }
+    music.add(source)
+    source.start(t)
+  }
+
   function schedule() {
     if (!active || hushed) return
     const now = context.currentTime
-    if (nextBar > now + 1) return
-    const t = Math.max(nextBar, now + 0.02)
-    const phrase = score[bar]
-    phrase.strings.forEach((hz, i) => {
-      const at = t + i * 0.074
-      voice(music, at, 6.7, hz, 0.019, 1.65, 'triangle', hz, true)
-      voice(music, at, 6.45, hz * 1.003, 0.011, 2.07, 'sine', hz * 1.001, true)
+    if (nextBar > now + .65) return
+    const t = Math.max(nextBar, now + .034)
+    const [left, right] = score[bar]
+    const ending = bar % 8 === 7
+    const tick = ending ? .354 : [.314,.32,.316,.329][bar % 4]
+    const weight = [1,.93,1.04,.89][Math.floor(bar/8)]
+    // Un léger décalage entre les mains. La pédale se lève au changement d'accord.
+    const pattern = ending ? [0,1.14,2.1,2.19] : bar % 2 ? [0,1.01,2.06,4.07] : [0,1.06,2.08,3.98]
+    left.forEach((key,i) => {
+      const dt = tick * pattern[i]
+      piano(t+dt, key, [.074,.045,.043,.038][i]*weight, tick*5.96-dt)
     })
-    voice(music, t, 7.15, 350, 0.012, 2.1, 'noise', 480, true)
-    phrase.notes.forEach((hz, i) => pluck(music, t + [0.24, 1.51, 3.46][i], hz, 0.065 - i * 0.006, 2.85))
-    bar = (bar + 1) % score.length
-    nextBar = t + 6.5
+    for(let i=0;i<right.length;i+=2){
+      const offset=right[i], at=t+offset*tick+(offset===0 ? .016 : .008)
+      const beats=(right[i+2] ?? 6.35)-offset
+      piano(at,right[i+1],weight*(offset===0 ? .116 : offset===3 ? .102 : .087), beats*tick+.21)
+    }
+    // Les cordes ne doublent que les notes tenues. Deux petites cloches
+    // se répondent par touches, avec une résonance plus longue que le piano.
+    if(bar%4!==3 && bar!==31){
+      voice(music,t,2.94,hzOf(left[2]),.014,.77,'triangle',hzOf(left[2]),true)
+      voice(music,t+.07,3.06,hzOf(left[1])*1.002,.013,.87,'sine',hzOf(left[1]),true)
+    }
+    if (chimeNotes.has(bar)) {
+      const [beat,key] = chimeNotes.get(bar)
+      const hz=hzOf(key), at=t+beat*tick+.066
+      voice(music,at,3.65,hz,.035,.014)
+      voice(music,at,2.93,hz*1.0018,.014,.025)
+      voice(music,at,1.48,hz*2.013,.007,.006)
+      voice(music,at,.53,hz*2.71,.003,.009)
+    }
+    nextBar=t+tick*6
+    bar=(bar+1)%score.length
   }
 
   function cancel(group) {
@@ -123,69 +230,133 @@ export function createSound(onChange = () => {}) {
     group.clear()
   }
 
-  function stop() {
-    cancel(effects)
-    if (!bed) return
-    const now = context.currentTime
-    bed.gain.cancelScheduledValues(now)
-    bed.gain.setTargetAtTime(hushed ? 0 : 1, now, 0.14)
+  function transition(param, level, tau, delay=0) {
+    const now=context.currentTime
+    if (typeof param.cancelAndHoldAtTime==='function') param.cancelAndHoldAtTime(now)
+    else {
+      const current=param.value
+      param.cancelScheduledValues(now)
+      param.setValueAtTime(current,now)
+    }
+    param.setTargetAtTime(level,now+delay,tau)
   }
 
-  // Les cordes s'éteignent sur l'horloge audio. Le bus de bruitages reste
-  // disponible, même pendant la lecture et après une suspension de la page.
-  function setQuiet(quiet, delay = 0) {
-    if (quiet === hushed) return
-    hushed = quiet
+  function stop() {
+    filmEnd=0
+    cancel(effects)
+    if (bed) transition(bed.gain,hushed?0:1,.21)
+  }
+
+  function setQuiet(quiet,delay=0) {
+    if (quiet===hushed) return
+    hushed=quiet
     if (!active) return
-    clearInterval(timer)
-    const now = context.currentTime
-    bed.gain.cancelScheduledValues(now)
-    bed.gain.setTargetAtTime(quiet ? 0 : 1, now + delay, quiet ? 0.065 : 0.25)
-    if (!quiet) {
-      schedule()
-      timer = setInterval(schedule, 500)
+    transition(bed.gain,quiet ? 0 : 1,quiet ? .065 : .32,delay)
+    if (!quiet) schedule()
+  }
+
+  // Sur iOS, une session de lecture se distingue des sons d'ambiance.
+  // Une API absente ou en lecture seule n'empêche jamais le démarrage.
+  function session(enabled) {
+    try {
+      const audio=navigator.audioSession
+      if (audio) audio.type=enabled?'playback':'auto'
+    } catch { /* Safari antérieur ou préférence du système. */ }
+  }
+
+  function discard() {
+    const old=context
+    if (old) {
+      old.onstatechange=null
+      try { output.disconnect() } catch {}
+      try { old.close().catch(()=>{}) } catch {}
     }
+    cancel(music)
+    cancel(effects)
+    keys.clear()
+    nextBar=0
+    context=output=bed=foley=noise=null
+    stuck=false
+  }
+
+  function monitor() {
+    if (!context || !active) return
+    if (context.state!=='running') { sync(); return }
+    // Certains retours d'appel laissent "running" avec une horloge figée.
+    if (context.currentTime!==lastTick) {
+      lastTick=context.currentTime
+      silentSince=performance.now()
+    } else if (performance.now()-silentSince>1250) {
+      stuck=true
+      sync()
+      session(false)
+      return
+    }
+    schedule()
   }
 
   function sync() {
-    const running = Boolean(requested && !hidden && context?.state === 'running')
-    if (active === running) return
-    active = running
+    const running=Boolean(requested && !hidden && !stuck && context?.state==='running')
+    if (active===running) return
+    active=running
     clearInterval(timer)
-    output.gain.cancelScheduledValues(context.currentTime)
-    output.gain.setValueAtTime(0, context.currentTime)
-    if (active) {
-      output.gain.linearRampToValueAtTime(0.88, context.currentTime + 0.08)
-      bed.gain.cancelScheduledValues(context.currentTime)
-      bed.gain.setValueAtTime(hushed ? 0 : 1, context.currentTime)
-      bar = 0
-      nextBar = context.currentTime
-      if (!hushed) {
-        schedule()
-        timer = setInterval(schedule, 500)
-      }
-    } else {
-      cancel(music)
-      stop()
-    }
     onChange(active)
+    if (!active) {
+      transition(output.gain,0,.009)
+      cancel(effects)
+      return
+    }
+    lastTick=context.currentTime
+    silentSince=performance.now()
+    transition(output.gain,.88,.032)
+    const remaining=(filmEnd-performance.now())/1000
+    transition(bed.gain,hushed ? 0 : remaining>0 ? .035 : 1,.075)
+    if (remaining>0 && !hushed) bed.gain.setTargetAtTime(1,context.currentTime+remaining,.35)
+    schedule()
+    timer=setInterval(monitor,250)
   }
 
-  async function wake() {
+  function wake(gesture=false) {
     if (!requested || hidden) return
+    clearTimeout(pause)
+    session(true)
     try {
-      if (!context || context.state === 'closed') prepare()
-      if (context.state !== 'running') await context.resume()
+      if (context?.state==='closed'||stuck) discard()
+      if (!context) prepare()
+      const ac=context
+      // Ne rien attendre entre le toucher, resume() et le départ de la
+      // source. Une promesse restée en attente ne bloque pas le prochain geste.
+      const playing=ac.resume()
+      if (gesture) {
+        const first=ac.createBufferSource()
+        first.buffer=ac.createBuffer(1,128,ac.sampleRate)
+        first.connect(ac.destination)
+        first.onended=()=>first.disconnect()
+        first.start(0)
+      }
+      if (!noise) {
+        try { acoustics(ac) } catch { /* Conserver le signal direct. */ }
+      }
       sync()
+      const settle=()=>{ if (ac===context) sync() }
+      return Promise.resolve(playing).then(settle,settle)
     } catch {
-      requested = false
-      sync()
+      // Ne pas effacer l'intention d'écoute si iOS réclame un autre geste.
+      if (context) { stuck=true; sync() }
     }
   }
 
   function rest() {
+    clearTimeout(pause)
     sync()
-    try { context?.suspend().catch(() => {}) } catch { /* Sortie déjà coupée. */ }
+    const ac=context
+    const suspend=()=>{
+      if (requested && !hidden) return
+      try { ac?.suspend().catch(()=>{}) } catch {}
+      session(false)
+    }
+    if (hidden || !ac) suspend()
+    else pause=setTimeout(suspend,65)
   }
 
   // Une panne du périphérique audio ne doit jamais interrompre le geste.
@@ -195,8 +366,7 @@ export function createSound(onChange = () => {}) {
       stop()
       action(context.currentTime + 0.008)
     } catch {
-      requested = false
-      rest()
+      cancel(effects)
     }
   }
 
@@ -371,16 +541,19 @@ export function createSound(onChange = () => {}) {
   }
 
   function open(durationMs = 1850, slotIndex = 0) {
+    const slot = cues[slotIndex] ? slotIndex : 0
+    const end = cues[slot].at(-1)
+    if (!active && durationMs>=500) filmEnd = performance.now() + end
     play(t => {
       rustle(t)
       if (durationMs < 500) return
       const d = durationMs / 1000
-      const slot = cues[slotIndex] ? slotIndex : 0
       const [start, turn, coda] = cues[slot].map(ms => t + ms / 1000)
+      filmEnd = performance.now() + end
       if (!hushed) {
         bed.gain.setTargetAtTime(0.22, t, 0.055)
         bed.gain.setTargetAtTime(0.035, t + d * 0.34, 0.026)
-        bed.gain.setTargetAtTime(1, coda - 0.7, 0.32)
+        bed.gain.setTargetAtTime(1, t + end / 1000 - 0.12, 0.36)
       }
       const signature = [satin, glass, tide, chimes][slot]
       const interlude = [couture, blossom, lotus, midnight][slot]
@@ -408,7 +581,8 @@ export function createSound(onChange = () => {}) {
 
   return {
     get active() { return active },
-    enable() { requested = true; return wake() },
+    enable() { requested = true; return wake(true) },
+    retry() { if (requested && !active) return wake(true) },
     disable() { requested = false; rest() },
     suspend() { hidden = true; rest() },
     resume() { hidden = false; return wake() },
