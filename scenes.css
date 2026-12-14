@@ -1,0 +1,327 @@
+/* Chaque décor conserve les commandes du plateau au-dessus de lui. */
+#interlude[data-act]{
+ --scale:min(12vw,calc(var(--room)*.107),100px);
+ --room-center:calc(50% + (var(--top) + var(--bar) - var(--bottom)) / 2);
+ animation:exposure var(--duration) cubic-bezier(.39,0,.61,1) both;
+}
+#interlude[data-act]::before,#interlude[data-act]::after,
+#interlude[data-act] .diadem{display:none}
+#interlude[data-act] .verse{font-size:var(--scale)}
+#stage-art{position:absolute;inset:0;font:600 var(--scale)/1 Book,Georgia,serif}
+#interlude[data-act] #intertitle{animation:actIn var(--line-time) ease both}
+#interlude[data-act].second #intertitle{animation-name:actOut}
+#interlude[data-act] #intertitle span{animation:none}
+@keyframes exposure{0%,100%{opacity:0}10%,90%{opacity:1}}
+@keyframes actIn{0%,11%,100%{opacity:0}31%,81%{opacity:1}}
+@keyframes actOut{0%,100%{opacity:0}18%,80%{opacity:1}}
+#still span{display:inline;font:italic 500 1.07rem/1.26 Book,Georgia,serif;color:#fff4db}
+#still{max-width:100%;text-wrap:balance;overflow-wrap:anywhere}
+#stage-art i{display:block;position:absolute}
+.starlet,.firefly{background:#ffefb8;width:3px;height:3px;border-radius:50%;
+ box-shadow:0 0 7px 3px #f4ad4655;animation:pinprick 2.45s calc(-.37s * var(--n)) both infinite ease-in-out}
+@keyframes pinprick{
+ 0%,100%{opacity:0;transform:translateY(.26em) scale(.5)}
+ 52%{opacity:.83;transform:translateY(0) scale(var(--s))}
+}
+.starlet:nth-child(3n)::after,.catwalk::before,.catwalk::after{
+ content:"";position:absolute;background:linear-gradient(125deg,#eda43b,#fff8d8 41%,#ffdb9d);
+ width:.54em;height:.72em;left:50%;top:50%;transform:translate(-50%,-50%);
+ clip-path:polygon(50% 0,55% 41%,100% 50%,55% 56%,50% 100%,45% 56%,0 50%,45% 41%)
+}
+
+/* I · Un nœud brodé, deux laizes de satin puis la dorure à chaud. */
+#shade[data-film="0"]{
+ background:radial-gradient(ellipse,#30021888 10%,#3103153b 47%,#13000d59 93%),
+ url(art/drape.webp) center / 100% 100% no-repeat,#480b20
+}
+.footlights{
+ position:absolute;inset:-3% -25%;animation:lighting 4.92s ease-in-out both;
+ background:radial-gradient(ellipse at 30% 5%,#ffa27142,transparent 33%),
+ linear-gradient(113deg,transparent 31%,#ffedd91e 36%,transparent 42%),
+ radial-gradient(ellipse at 75% 98%,#e36e5c4d,transparent 30%)
+}
+@keyframes lighting{0%{opacity:0;transform:translateX(-15%)}55%{opacity:.94}100%{transform:translateX(15%);opacity:.2}}
+.silk-band{
+ position:absolute;top:var(--room-center);left:-34%;width:168%;height:1.75em;
+ border-block:1px solid #ffd78b;box-shadow:0 10px 24px #1500059e,inset 0 0 12px #3d000e99;
+ background:
+ linear-gradient(180deg,#ffa08c66,transparent 9%,#30031577 48%,transparent 76%,#2c0013a8),
+ linear-gradient(104deg,#5d001e 13%,#a82643 22%,#f5917a 29%,#8d182b 37%,#4c021c 48%,#800c27 55%,#ce4763 68%,#5f021c 83%);
+ transform-origin:50% 50%;animation:unfold 4.92s cubic-bezier(.4,.05,.22,1) both
+}
+.silk-band::after{content:"";position:absolute;inset:6% 0;border-block:1px dashed #ffd2909c}
+.bottom-band{animation-direction:normal;animation-name:unwind;opacity:.9}
+@keyframes unfold{
+ 0%{transform:translate3d(-12%,14%,0) rotate(-17deg)}
+ 22%,39%{transform:translate3d(-4%,-235%,0) rotate(-14deg)}
+ 47%{transform:translate3d(0,-37%,0) rotate(-8deg)}
+ 66%,89%{transform:translate3d(6%,-251%,0) rotate(10deg)}
+ 100%{transform:translate3d(6%,-352%,0) rotate(13deg)}
+}
+@keyframes unwind{
+ 0%{transform:translate3d(12%,-14%,0) rotate(11deg)}
+ 22%,39%{transform:translate3d(4%,193%,0) rotate(-11deg)}
+ 47%{transform:translate3d(0,39%,0) rotate(-9deg)}
+ 66%,89%{transform:translate3d(-6%,205%,0) rotate(11deg)}
+ 100%{transform:translate3d(-6%,320%,0) rotate(17deg)}
+}
+.tailor{position:absolute;width:7.8em;left:50%;top:var(--room-center);
+ transform:translate(-50%,-100%) translateY(-1.32em);color:#ffd590}
+.tailor svg{height:auto;width:100%;stroke-width:1.2}
+.second .tailor{opacity:0;transition:opacity .32s ease}
+.tailor .seam{stroke-dasharray:1;animation:stitch-in 1.04s .13s both}
+@keyframes stitch-in{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.tailor .knot{transform-origin:180px 52px;animation:untie 2.5s cubic-bezier(.5,0,.21,1) both}
+@keyframes untie{
+ 0%{opacity:0;transform:scale(.6)}32%,76%{opacity:1;transform:scale(1)}
+ 90%,100%{opacity:0;transform:scaleX(1.7) scaleY(.1)}
+}
+#interlude[data-act=silhouette] #intertitle{font-variant-numeric:lining-nums;color:#fffbef;text-shadow:0 3px 20px #330317}
+#interlude[data-act=silhouette]:not(.second) #intertitle span:first-child{
+ font:600 .29em/1.45 Body,sans-serif;letter-spacing:.31em;padding-left:.31em;color:#ffda90;
+ animation:pique .56s .27s both
+}
+#interlude[data-act=silhouette]:not(.second) #intertitle span:nth-child(2){
+ font-size:1.21em;letter-spacing:.012em;animation:pique .52s .41s both
+}
+#interlude[data-act=silhouette]:not(.second) #intertitle span:last-child{
+ font:italic 500 .81em/1 Book,Georgia,serif;letter-spacing:.004em;color:#ffe4b2;
+ animation:pique .6s .59s both
+}
+@keyframes pique{from{opacity:0;transform:translate3d(-.67em,.08em,0)}to{opacity:1;transform:none}}
+#interlude[data-act=silhouette].second #intertitle span:first-child{
+ font-size:2.14em;line-height:1;letter-spacing:-.043em;font-variant-numeric:lining-nums;
+ color:#ffdf9a;padding-right:.09em;
+ animation:golden .8s cubic-bezier(.08,.7,.25,1) both
+}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+ #interlude[data-act=silhouette].second #intertitle span:first-child{
+  background:linear-gradient(117deg,#fbd280 6%,#fff5ce 21%,#e2a554 41%,#fff8d6 45%,#fffde9 48%,#ebb25b 55%,#fff2c3 76%,#f1ae60) right center/230% 100%;
+  color:transparent;-webkit-background-clip:text;background-clip:text;text-shadow:none;
+  animation:golden .84s cubic-bezier(.06,.68,.21,1) both,gilt 1.26s .27s ease-in-out both
+ }
+}
+@keyframes golden{from{opacity:.2;transform:perspective(7em) translateZ(-5em) rotateX(-41deg)}to{opacity:1;transform:none}}
+@keyframes gilt{from{background-position:100% 0}to{background-position:0 0}}
+#interlude[data-act=silhouette].second #intertitle span:nth-child(2){
+ font:600 .34em/1.68 Body,sans-serif;letter-spacing:.15em;
+ animation:rise .6s .27s both
+}
+#interlude[data-act=silhouette].second #intertitle span:nth-child(3){
+ font-size:.51em;position:absolute;top:112%;animation:rise .47s .52s both
+}
+.catwalk{position:absolute;left:50%;top:var(--room-center);animation:glintArc 1.62s 2.63s both}
+.catwalk::before{left:-1.85em;top:-.48em}
+.catwalk::after{left:2.19em;top:-.99em;width:.3em;height:.43em}
+@keyframes glintArc{
+ 0%,100%{opacity:0;transform:translateX(-.82em) scale(.75)}
+ 40%{opacity:.97;transform:translateX(.32em) scale(1.14)}
+ 93%{opacity:0;transform:translateX(.7em) scale(.98)}
+}
+.glints,.rays,.fireflies,.petals{position:absolute;inset:0}
+.glints i:nth-child(4n){display:none}
+
+/* II · Un flacon taillé dans la lumière. La dernière goutte ferme le cristal. */
+#interlude[data-act=crystal]{
+ --glass-height:min(56vw,calc(var(--room)*.327),320px)
+}
+#shade[data-film="1"]{
+ background:radial-gradient(ellipse 80% 27% at 50% 61%,#240815b5 0%,#31121a88 52%,transparent 100%),
+ url(art/prisme.webp) center / 100% 100% no-repeat,#40150b
+}
+#interlude[data-act=crystal] .verse{top:calc(var(--room-center) + .17em);bottom:auto}
+#interlude[data-act=crystal] #intertitle{color:#fff3dc;text-shadow:0 2px 6px #270512,0 1px 30px #501b19}
+#interlude[data-act=crystal] #intertitle span:first-child{
+ font-size:.47em;letter-spacing:.24em;padding-left:.24em;animation:scent .86s .24s both
+}
+#interlude[data-act=crystal].second #intertitle span:first-child{
+ font-size:.56em;letter-spacing:.046em;padding-left:0;animation-delay:.045s
+}
+#interlude[data-act=crystal] #intertitle span:nth-child(2){
+ font-size:.95em;color:#ffdb91;animation:scent 1s .38s both
+}
+#interlude[data-act=crystal].second #intertitle span:nth-child(2){
+ font-size:1.04em;letter-spacing:.055em;animation-delay:.175s
+}
+#interlude[data-act=crystal].second #intertitle span:last-child{font-size:.53em;margin-top:.56em;animation:rise .75s .43s both}
+@keyframes scent{from{opacity:0;transform:translateY(.32em) scale(.86)}to{opacity:1;transform:none}}
+.diffuser{
+ position:absolute;inset:0;
+ background:radial-gradient(ellipse 42% 31% at 50% 40%,#ffb32c88,transparent),
+ radial-gradient(circle at 53% 37%,#ffda8377,transparent 19%);
+ animation:radiance 5.45s both
+}
+@keyframes radiance{0%,100%{opacity:0}29%{opacity:.55}46%{opacity:.92}66%{opacity:.54}84%{opacity:.7}}
+.facet{
+ width:calc(.31em * var(--s));height:calc(.31em * var(--s));background:#ffce85;
+ border-radius:45% 51% 47% 54%;box-shadow:0 0 6px 1px #ffcd7c;
+ animation:refraction 4s calc(-.32s * var(--n)) ease-in-out infinite
+}
+.facet:nth-child(2n){width:.077em;height:.077em}
+@keyframes refraction{
+ 0%,100%{transform:translate3d(-.47em,.77em,0) scale(.6);opacity:.02}
+ 45%{transform:translate3d(.35em,-.34em,0) scale(1.37);opacity:.27}
+}
+.bloom{
+ height:var(--glass-height);aspect-ratio:240/270;
+ position:absolute;left:50%;bottom:calc(100% - var(--room-center));transform:translateX(-50%);
+}
+.bloom .cut{
+ width:100%;height:100%;stroke:#ffdfa6;stroke-width:1.15;overflow:visible;color:#fff4ce;
+ animation:decanter 5.45s cubic-bezier(.15,.58,.34,1) both;transform-origin:50% 75%
+}
+@keyframes decanter{
+ 0%{opacity:0;transform:perspective(700px) translateY(17%) rotateY(-46deg) scale(.73)}
+ 21%{opacity:1;transform:perspective(700px) translateY(4%) rotateY(-8deg)}
+ 43%{transform:perspective(700px) rotateY(0deg) scale(1)}
+ 61%{transform:scale(1.055)}
+ 94%{opacity:1;transform:scale(.99)}
+ 100%{opacity:0;transform:scale(.96)}
+}
+.bloom .cap{animation:cap 1.05s 1.98s cubic-bezier(.4,.1,.18,1) both}
+@keyframes cap{
+ 0%{opacity:0;transform:translateY(-29%)}42%{opacity:1}
+ 74%{transform:translateY(0)}84%{transform:translateY(-1.7%)}100%{opacity:1;transform:none}
+}
+.bloom .nectar{transform-origin:120px 229px;animation:fill-bottle 3.1s ease-in-out both}
+@keyframes fill-bottle{
+ 0%,13%{transform:scaleY(.04)}60%{transform:scaleY(.54)}78%{transform:scaleY(1.04)}
+ 91%{transform:scaleY(.94)}100%{transform:scaleY(1)}
+}
+.bloom .engraving{transform-origin:120px 182px;animation:uncurl 1.38s 2.17s both}
+@keyframes uncurl{
+ 0%{opacity:0;transform:scale(.12) rotate(-30deg)}
+ 62%{opacity:1;transform:scale(1.04) rotate(4deg)}
+ 100%{opacity:1;transform:none}
+}
+.essence,.dewdrop{width:.36em;height:.36em;border-radius:68% 32% 61% 39% / 61% 32% 68% 39%;
+ background:radial-gradient(circle at 33% 55%,#fffac9 4%,#ffe47a 18%,#ffaa28 46%,#d26812);
+ border:1px solid #fff9bc;position:absolute;left:50%;margin-left:-.18em;box-shadow:0 0 .45em #ffbf45}
+.essence{top:23%;animation:nectar 1.49s .58s cubic-bezier(.48,0,.7,.53) both}
+@keyframes nectar{
+ 0%{opacity:0;transform:translateY(calc(-.52 * var(--glass-height))) rotate(-19deg) scale(.12)}
+ 43%{opacity:1;transform:translateY(calc(-.34 * var(--glass-height))) rotate(-19deg) scale(1.22)}
+ 92%{opacity:1;transform:translateY(0) rotate(-19deg)}
+ 100%{opacity:0;transform:translateY(calc(.21 * var(--glass-height))) rotate(-19deg) scale(.1)}
+}
+.flick,.wink{transform-origin:34px 137px;animation:sheen 1.32s .58s both}
+.wink{transform-origin:151px 6px;animation-delay:2.47s}
+@keyframes sheen{0%,100%{opacity:0;transform:scale(.05) rotate(-42deg)}45%{opacity:1;transform:scale(1.15) rotate(0)}}
+.petals{top:calc(var(--room-center) - var(--glass-height)*.74);left:50%;width:0;height:0}
+.petals i{
+ width:.39em;height:.52em;border-radius:95% 16% 91% 22%/83% 19% 100% 16%;
+ background:linear-gradient(52deg,#8b2728,#ff9073 32%,#ffd1aa 50%,#f08272 56%,#ee865c);
+ box-shadow:inset -1px 1px 2px #fff5cd,0 1px 5px #ff723382
+}
+.petals i:nth-child(3n){background:linear-gradient(54deg,#bc5f30,#fff0cb 42%,#e09a56 53%,#ffdd9e 96%)}
+
+/* III · Un paysage de brume, la surface du lac, puis l'ouverture du lotus. */
+#shade[data-film="2"]{
+ background:linear-gradient(180deg,#03192478 0%,#08273049 39%,transparent 60%),
+ url(art/lagon.webp) center / 100% 100% no-repeat,#073331
+}
+#interlude[data-act=breath] .verse{
+ inset:0;top:calc(34% + var(--bar)*.17 + var(--top)*.6);height:0;
+ display:flex;align-items:center;justify-content:center
+}
+#interlude[data-act=breath] #intertitle{color:#feffec;text-shadow:0 2px 6px #041e26,0 1px 29px #061a24}
+#interlude[data-act=breath] #intertitle span:first-child{
+ font-size:.65em;letter-spacing:.13em;padding-left:.13em;
+ animation:breathe-in 1.22s .08s cubic-bezier(.16,.71,.37,1) both
+}
+#interlude[data-act=breath] #intertitle span:nth-child(2){
+ font:italic 500 .78em/1.26 Book,Georgia,serif;color:#d4fcf0;
+ animation:breathe-in 1.23s .32s cubic-bezier(.16,.71,.37,1) both
+}
+#interlude[data-act=breath].second #intertitle span:nth-child(2){
+ color:#ffebb9;font-size:1.04em;line-height:1.08;animation-delay:.19s
+}
+#interlude[data-act=breath].second #intertitle span:last-child{
+ position:absolute;top:114%;font-size:.46em;animation:rise .74s .54s both
+}
+@keyframes breathe-in{from{transform:translateY(.55em) scale(.9);opacity:0}to{opacity:1;transform:none}}
+.halo-moon{position:absolute;top:64.5%;left:50%;width:4.7em;height:4.7em;transform:translate(-50%,-68%);
+ background:radial-gradient(circle,#fff6cfa8,transparent 69%);animation:moonrise 6.1s ease-in-out both}
+@keyframes moonrise{0%,100%{opacity:0}45%{opacity:.42}67%{opacity:1}}
+.veil-bank,.veil-bank::after{
+ position:absolute;top:48%;height:28%;left:-24%;width:136%;
+ background:radial-gradient(ellipse 29% 42% at 24% 43%,#def9ee7d,transparent),
+ radial-gradient(ellipse 33% 34% at 78% 39%,#cffffc6e,transparent);
+ animation:mist-drift 6.1s ease-in-out both
+}
+.veil-bank::after{content:"";left:0;top:5%;height:84%;width:100%;animation-direction:reverse}
+@keyframes mist-drift{
+ 0%{opacity:0;transform:translate3d(-9%,25%,0)}
+ 48%{opacity:.73;transform:translate3d(8%,0,0)}
+ 100%{opacity:.04;transform:translate3d(21%,-23%,0)}
+}
+.pool{position:absolute;left:50%;top:68%;width:0;height:0}
+.mirror{
+ position:absolute;left:-.87em;top:.05em;width:1.74em;height:2.1em;
+ background:repeating-linear-gradient(171deg,#ffdf9077 0,#fffed945 2%,transparent 3.5%,transparent 7%);
+ mask-image:radial-gradient(ellipse at 50% 0,black,transparent 69%);
+ -webkit-mask-image:radial-gradient(ellipse at 50% 0,black,transparent 69%);
+ transform-origin:50% 0;animation:reflection 1.15s ease-in-out infinite alternate
+}
+@keyframes reflection{from{transform:scaleX(.82);opacity:.43}to{transform:scaleX(1.11);opacity:.88}}
+.rings i{width:9em;height:1.71em;top:-.855em;left:-4.5em;border:1px solid #fffbd9cc;border-radius:50%;
+ box-shadow:0 1px 6px #a5faff99,inset 0 2px 6px #85fffa91;animation:pond 2.8s cubic-bezier(.13,.5,.32,1) both}
+@keyframes pond{from{opacity:0;transform:scale(.04)}20%{opacity:.9}to{opacity:0;transform:scale(1.28)}}
+.bud{width:4.23em;position:absolute;left:-2.115em;top:-1.88em}
+.bud svg{width:100%;height:auto;overflow:visible;stroke:#fff9d6;stroke-width:1.42;color:#fff4af}
+.lily path{
+ transform-origin:180px 160px;
+ animation:open-lily 2.13s var(--delay) cubic-bezier(.16,.7,.18,1) both
+}
+@keyframes open-lily{
+ 0%{opacity:0;transform:rotate(0) scale(.08,.02)}
+ 27%{opacity:.96;transform:rotate(calc(.32 * var(--angle))) scale(.63,.65)}
+ 100%{opacity:1;transform:rotate(var(--angle)) scale(1,var(--length))}
+}
+.pollen{transform-origin:180px 159px;animation:sheen 1.75s 2.53s both}
+.dewdrop{
+ background:radial-gradient(circle at 30% 47%,#fffef1 2%,#c5fbfd77 48%,#62e5df 93%);border-color:#f6fff1;
+ box-shadow:0 0 .45em #83ebff;animation:distill 1.34s 1.38s ease-in both
+}
+@keyframes distill{
+ 0%{opacity:0;transform:translateY(-1.73em) rotate(-23deg) scale(.12)}
+ 32%{opacity:.95;transform:translateY(-1.47em) rotate(-23deg) scale(.85)}
+ 94%{opacity:1;transform:translateY(-.1em) rotate(-23deg) scale(.89)}
+ 100%{opacity:0;transform:scaleY(.21)}
+}
+.firefly{background:#fffae5;box-shadow:0 0 9px 2px #c2fff2aa;animation-duration:4.84s}
+.fireflies{top:47%;bottom:21%}
+
+/* IV · Trois pas sur le velours, au centre du dernier plan. */
+#interlude[data-act=postscript]{
+ --pen:min(6.3vw,calc(var(--room)*.069),30px);
+ animation:aside-in var(--duration) ease both
+}
+@keyframes aside-in{0%,100%{opacity:0}9%,91%{opacity:1}}
+#interlude[data-act=postscript] :is(#stage-art,.verse){
+ inset:calc(var(--top) + var(--bar)) env(safe-area-inset-right,0px) var(--bottom) env(safe-area-inset-left,0px);
+ display:grid;place-items:center;font-size:var(--pen)
+}
+#interlude[data-act=postscript] #stage-art{
+ background:radial-gradient(ellipse,#041513ee,#04191397 47%,transparent 71%)
+}
+.tracks{position:absolute;top:calc(50% - 2.86em);color:#eac18a}
+.tracks svg{width:5.7em;height:auto}
+.tracks use{animation:little-step 1.28s .12s both}
+.tracks g:nth-of-type(2) use{animation-delay:.32s}
+.tracks g:nth-of-type(3) use{animation-delay:.52s}
+@keyframes little-step{0%{opacity:0;transform:scale(.6)}20%{opacity:1;transform:scale(1.07)}100%{opacity:.64;transform:scale(.96)}}
+#interlude[data-act=postscript] #intertitle{
+ font:italic 500 1em/1.25 Book,Georgia,serif;
+ text-shadow:0 1px 7px #031512,0 0 14px #02130c;
+ letter-spacing:0;transform:translateY(.5em);animation:none;font-synthesis:none
+}
+#interlude[data-act=postscript] #intertitle span{animation:confide .53s .14s ease-out both}
+#interlude[data-act=postscript] #intertitle span:last-child{animation-delay:.47s;color:#ffe1a3}
+@keyframes confide{from{transform:translateY(.26em);opacity:0}to{transform:none;opacity:1}}
+@media(max-height:520px){
+ #interlude[data-act]{--scale:min(11vw,calc(var(--room)*.091))}
+ #interlude[data-act=crystal]{--glass-height:calc(var(--room)*.282)}
+ #interlude[data-act=breath] .verse{top:37%}
+ #interlude[data-act=silhouette] .verse{top:calc(var(--top) + var(--bar))}
+}

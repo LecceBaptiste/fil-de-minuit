@@ -1,0 +1,230 @@
+/* Reflets du carton. Aucun filtre sur la face contenant le portrait. */
+#flight{overflow:hidden}
+#flight .tucked::before{
+ content:"";position:absolute;inset:3px;border-radius:inherit;
+ background:linear-gradient(100deg,#dfc699,#fbf0dc 24%,#f2dfbe 88%,#d1ac79)
+}
+#flight .tucked img{position:relative}
+#flight .foil-pass{
+ position:absolute;inset:0;
+ background:linear-gradient(112deg,transparent 28%,#f3bf631a 43%,#ffe4a449 48%,#fff4cf19 53%,transparent 68%);
+}
+#flight .satin{
+ background:linear-gradient(90deg,#310815,#851e37 14%,#d16171 19%,#71112a 28%,#3e0216 55%,#8e173b 87%,#d76170 97%,#71112a);
+ box-shadow:inset 1px 0 #f7cf8e99,inset -1px 0 #f7cf8e66,0 12px 25px #20061455;
+}
+#flight .aura-1{background:radial-gradient(ellipse,#ffe2a6a6,#dd893752 34%,transparent 67%)}
+#flight .aura-2{background:radial-gradient(ellipse,#f6ffefa3,#8addcd59 36%,transparent 67%)}
+#flight .aura-3{background:radial-gradient(ellipse,#fff1adad,#efb04d52 29%,#1b4e7466 49%,transparent 68%)}
+#flight :is(.cut-glass,.liquid-gold,.petal,.prism,.wavelet,.mist,.current,.clock-rim,.clock-center,.polar-star,.starfall,.lantern,.turn-year){position:absolute}
+
+/* Verre, éclats ambrés et pétale. */
+#flight .cut-glass{
+ border-radius:50% 49% 51% 47%;
+ background:
+  radial-gradient(ellipse 28% 14% at 32% 21%,#fffce7 4%,#fff9d6a8 40%,transparent 85%),
+  radial-gradient(ellipse at 63% 65%,#ffe0a6 0%,#e8904152 30%,#e79b4e4d 43%,#c16b25b8 65%,#ffddb4c7 73%,transparent 77%);
+ border:1px solid #fff3c199;
+ box-shadow:inset 1px 2px 6px #fffce7ad,inset -3px -4px 7px #ffcf8e99,0 0 15px 3px #ffba68b3,0 0 39px #ff801577;
+}
+#flight .liquid-gold{
+ border-radius:50%;
+ background:linear-gradient(90deg,transparent,#dfa145,#fff3bf,#dfa145,transparent);
+ box-shadow:0 0 12px 2px #e89a3d8c;
+}
+#flight .petal{
+ background:
+  radial-gradient(ellipse at 92% 18%,#fff5ce,#f3aa94 26%,#b53c47 66%,#6b212aa6),
+  #bb605c;
+ border-radius:64% 36% 88% 12% / 49% 35% 65% 51%;
+ box-shadow:inset 2px -2px 5px #8f302e7a,inset -1px 1px 4px #ffe4c5;
+}
+#flight .petal::after{
+ content:"";position:absolute;inset:14% 20% 11% 22%;border-radius:100% 0 80% 8%;
+ border-right:1px solid #fff2cc9c;transform:rotate(34deg)
+}
+#flight .prism{
+ border-radius:50%;
+ background:radial-gradient(ellipse,transparent 46%,#eea34236 57%,#ffe6ad7a 60%,#ef906932 62%,transparent 69%)
+}
+
+/* Les ondes prennent naissance au contact du doigt. Le voile reste derrière la carte. */
+#flight .wavelet{
+ border-radius:50%;border:1.5px solid #ddfdefa8;
+ background:radial-gradient(ellipse closest-side,transparent 80%,#78dfcc24 89%,#e2fff166 97%,#81cdb439 99%);
+ box-shadow:inset 2px 3px 4px #fdffe86b,inset 0 -12px 28px #5fe0c440,0 5px 17px #06281ec4,0 -2px 11px #dbfff566
+}
+#flight .mist{
+ border-radius:50%;
+ background:
+  radial-gradient(ellipse 44% 34% at 44% 32%,#e1fff062,transparent),
+  radial-gradient(ellipse 41% 42% at 57% 51%,#eafff37d,transparent),
+  radial-gradient(ellipse 34% 30% at 49% 72%,#fcffec82,transparent)
+}
+#flight .current{
+ border-radius:50%;
+ border:1px solid #e0ffeda8;
+ box-shadow:0 0 16px #efffee66,inset 0 0 19px #82c9bf4d
+}
+
+/* Cadran en deux plans, aiguilles réunies juste avant le changement de face. */
+#flight .ticks{
+ position:absolute;inset:0;border-radius:50%;
+ border:1px solid #ffd5879e;
+ box-shadow:0 0 18px #fbc36547,inset 0 0 22px #efb75b4f;
+}
+#flight .ticks::before,#flight .ticks::after{
+ content:"";position:absolute;border-radius:50%;inset:2%;
+ background:repeating-conic-gradient(from -.56deg,#fff1c1 0 1.12deg,transparent 1.12deg 30deg);
+ -webkit-mask-image:radial-gradient(closest-side,transparent 89%,#000 90%);
+ mask-image:radial-gradient(closest-side,transparent 89%,#000 90%)
+}
+#flight .ticks::after{
+ background:repeating-conic-gradient(from -.24deg,#ffe6afa1 0 .48deg,transparent .48deg 6deg);
+ -webkit-mask-image:radial-gradient(closest-side,transparent 95%,#000 96%);
+ mask-image:radial-gradient(closest-side,transparent 95%,#000 96%)
+}
+#flight .clock-center::before{
+ content:"";position:absolute;left:50%;top:50%;width:11px;height:11px;transform:translate(-50%,-50%);
+ border-radius:50%;background:#fffad7;box-shadow:0 0 4px #ffdf97,0 0 14px 5px #e49a30
+}
+#flight .short-hand,#flight .long-hand{
+ position:absolute;bottom:50%;left:50%;width:2px;height:32%;margin-left:-1px;transform-origin:50% 100%;
+ background:linear-gradient(#fff5bd,#ffdd89 62%,#ffe292);border-radius:100%;
+ box-shadow:0 0 7px 1px #ffc261ad
+}
+#flight .long-hand{height:47%;width:1.5px;margin-left:-.75px}
+#flight .long-hand::before{
+ content:"";position:absolute;left:50%;transform:translate(-50%,-50%) rotate(45deg);
+ width:5px;height:5px;background:#fff2ba;box-shadow:0 0 9px 5px #ffcb71a8
+}
+#flight .polar-star{
+ background:radial-gradient(closest-side,#fffbd4,#ffe39e99 27%,#fbc76755 42%,transparent)
+}
+#flight .polar-star::before{
+ content:"";position:absolute;inset:0;background:#fff4c8;
+ clip-path:polygon(50% 0%,54% 44%,74% 27%,56% 47%,100% 50%,56% 53%,73% 72%,53% 56%,50% 100%,47% 56%,27% 73%,44% 53%,0% 50%,44% 47%,28% 28%,46% 44%)
+}
+#flight .starfall{
+ border-radius:50%;
+ background:repeating-conic-gradient(from -1deg,#ffd892 0 1deg,transparent 1deg 13deg,#fee9b8 13deg 14deg,transparent 14deg 30deg);
+ -webkit-mask-image:radial-gradient(closest-side,transparent 16%,#0004 27%,#0009 56%,#000 58%,transparent 60%,transparent 67%,#000 68%,transparent 72%);
+ mask-image:radial-gradient(closest-side,transparent 16%,#0004 27%,#0009 56%,#000 58%,transparent 60%,transparent 67%,#000 68%,transparent 72%)
+}
+#flight .lantern{
+ border-radius:6px 6px 1px 1px;
+ background:
+  linear-gradient(90deg,transparent 43%,#4a2d18a8 46% 54%,transparent 57%),
+  linear-gradient(transparent 37%,#4a2d18a8 39% 47%,transparent 49%),
+  linear-gradient(#fff7cf,#ffaf47);
+ box-shadow:0 0 5px #fc6,0 0 21px 8px #f7be69a1,0 0 48px 23px #d87b284a;
+ filter:blur(1.6px)
+}
+#flight .turn-year{
+ display:flex;align-items:center;justify-content:center;line-height:1;
+ font:600 clamp(2.4rem,7.3vh,3.8rem)/1.16 Book,Georgia,serif;
+ color:#ffdf9e;letter-spacing:.08em;text-shadow:0 0 12px #f5b85885;
+ font-variant-numeric:lining-nums tabular-nums
+}
+#flight .turn-year::before,#flight .turn-year::after{
+ content:"";display:block;width:17%;height:1px;margin:0 5%;flex:none;
+ background:linear-gradient(to right,transparent,#e9be73)
+}
+#flight .turn-year::after{transform:rotate(180deg)}
+#flight .turn-digit{display:grid;overflow:hidden}
+#flight .turn-digit>*{grid-area:1/1}
+#flight .turn-digit .next{color:#fff7d5}
+
+/* Le fond reste en place pendant les fondus du fil, du cœur et de la confidence. */
+#spoken{position:fixed;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#shade[data-film="3"]{
+ --cloth:url(art/velours.webp);
+ background:radial-gradient(ellipse at 50% 45%,#03161255 0%,#00130fcc 76%,#010b0ae0),
+   var(--cloth) center/100% 100% no-repeat,#061b16;
+}
+@media(max-aspect-ratio:9/10){#shade[data-film="3"]{--cloth:url(art/mobile.webp)}}
+#interlude{
+ position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5;isolation:isolate;
+ animation:curtain 5s ease-in-out both
+}
+@keyframes curtain{0%,100%{opacity:0}10%,91%{opacity:1}}
+#interlude::before,#interlude::after{
+ content:"";position:absolute;inset:0;
+ background:radial-gradient(ellipse at 50% 34%,#ffb4492b,transparent 39%),
+   radial-gradient(ellipse at 98% 80%,#ffc65622,transparent 51%);
+ animation:afterglow 5s ease-in-out both
+}
+#interlude::after{
+ background:radial-gradient(ellipse at 50% 37%,#ffc2752e,transparent 42%),
+   radial-gradient(ellipse at 48% 97%,#96243b70,transparent 61%);
+ animation-name:mulled
+}
+@keyframes afterglow{0%{opacity:0}22%{opacity:1}44%,100%{opacity:0}}
+@keyframes mulled{0%,43%{opacity:0}60%,87%{opacity:1}100%{opacity:0}}
+.embers{position:absolute;inset:0}
+.spark{
+ position:absolute;border-radius:50%;background:#ffe5a0;
+ box-shadow:0 0 6px 1px #ffae42c9,0 0 19px 6px #f4a73344;
+ animation:ember 3s ease-in-out infinite
+}
+@keyframes ember{
+ 0%{opacity:0;transform:translate3d(-6px,32px,0) scale(.5)}
+ 35%{opacity:.83}63%{opacity:.48}
+ 100%{opacity:0;transform:translate3d(12px,-34px,0) scale(.65)}
+}
+.verse{
+ position:absolute;z-index:1;inset:calc(var(--top) + var(--bar)) 0 var(--bottom);
+ display:grid;place-items:center;
+ font:600 min(12.6vw,calc(var(--room)*.107),101px)/1.07 Book,Georgia,serif
+}
+.diadem{
+ position:absolute;top:50%;left:50%;height:auto;width:min(109vw,9em);
+ transform:translate(-50%,-100%) translateY(-1.36em);
+ stroke:#f5d399;stroke-width:1;color:#ffe9ad;overflow:visible
+}
+.corona{transform-origin:200px 78px;animation:corona 1.2s cubic-bezier(.16,.76,.26,1) both}
+@keyframes corona{from{opacity:0;transform:scale(.62)}to{opacity:.88;transform:scale(1)}}
+.strand-gold,.devotion{stroke-dasharray:1;animation:trace 1.45s cubic-bezier(.25,.55,.3,1) both}
+@keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.beacon{transform-origin:200px 76px;animation:ignite 2.4s both;filter:drop-shadow(0 0 6px #ffb447)}
+@keyframes ignite{
+ 0%,12%{opacity:0;transform:rotate(-40deg) scale(.15)}
+ 33%{opacity:1;transform:rotate(0) scale(1.13)}
+ 72%{opacity:1;transform:scale(.89)}
+ 100%{opacity:0;transform:scale(.04)}
+}
+.devotion{display:none;stroke-width:1.55;stroke:#ffe2ab;filter:drop-shadow(0 0 4px #ff9a55)}
+.second .strand-gold{opacity:.3;transition:opacity .45s}
+.second .devotion{display:block;animation:trace 1.07s cubic-bezier(.28,.55,.35,1) both,pulse 1.18s 1.04s both;transform-origin:200px 75px}
+@keyframes pulse{0%,100%{transform:scale(1)}29%{transform:scale(1.15)}55%{transform:scale(1.03)}75%{transform:scale(1.09)}}
+#intertitle{
+ position:relative;display:grid;justify-items:center;align-content:center;
+ color:#fff6e3;letter-spacing:.025em;white-space:nowrap;
+ text-shadow:0 1px 9px #021b17,0 0 29px #ffe2ac33;
+ animation:dissolve 2.4s ease-in-out both
+}
+.second #intertitle{animation:resolve 2.6s ease-in-out both}
+@keyframes dissolve{0%,13%,100%{opacity:0}30%,83%{opacity:1}}
+@keyframes resolve{0%,100%{opacity:0}18%,80%{opacity:1}}
+#intertitle span{display:block;animation:rise .74s .28s cubic-bezier(.18,.76,.24,1) both}
+#intertitle .lead{font-size:.76em;letter-spacing:.06em}
+#intertitle .bridge{font:400 .29em/1.53 Body,system-ui,sans-serif;letter-spacing:.33em;padding-left:.33em;margin:.48em 0;animation-delay:.19s}
+#intertitle .promise{color:#ffdc95;animation-delay:.46s}
+#intertitle .jewel{
+ font:400 .54em/1.5 "Apple Color Emoji","Segoe UI Emoji",sans-serif;
+ position:absolute;top:calc(100% + .61em);display:flex;align-items:center;gap:.77em;
+ animation-delay:.62s
+}
+#intertitle .jewel::before,#intertitle .jewel::after{
+ content:"";height:1px;width:2.45em;background:linear-gradient(to right,transparent,#efc475bd)
+}
+#intertitle .jewel::after{transform:rotate(180deg)}
+.second #intertitle .lead{animation-delay:.04s}
+.second #intertitle .promise{animation-delay:.29s}
+.second #intertitle .jewel{animation-delay:.47s}
+@keyframes rise{from{opacity:0;transform:translateY(.33em) scale(.946)}to{opacity:1;transform:none}}
+@media(max-aspect-ratio:3/4){.diadem{width:125vw}}
+@media(max-height:500px){
+ .verse{top:calc(var(--bar)*.68 + var(--top));font-size:min(11vw,calc(var(--room)*.099))}
+ .diadem{width:8em;transform:translate(-50%,-100%) translateY(-1.42em)}
+}

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081b16">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Minuit</title>
+  <script src="entry.js"></script>
+  <link rel="modulepreload" href="box.js">
+  <link rel="modulepreload" href="sound.js">
+  <link rel="modulepreload" href="memory.js">
+  <link rel="modulepreload" href="motion.js">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="effects.css">
+  <link rel="stylesheet" href="pages.css">
+  <link rel="stylesheet" href="scenes.css">
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="silk">
+        <stop stop-color="#ffce76" stop-opacity="0"/>
+        <stop offset=".24" stop-color="#e4a957"/>
+        <stop offset=".5" stop-color="#fff5c9"/>
+        <stop offset=".76" stop-color="#e4a957"/>
+        <stop offset="1" stop-color="#ffce76" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <symbol id="star" viewBox="0 0 48 48">
+      <path d="M24 0 26.4 19.2 36 12 28.8 21.6 48 24 28.8 26.4 36 36 26.4 28.8 24 48 21.6 28.8 12 36 19.2 26.4 0 24 19.2 21.6 12 12 21.6 19.2Z" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="voice" viewBox="0 0 24 24">
+      <path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M18.5 5.5a9.3 9.3 0 0 1 0 13"/>
+    </symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="music" viewBox="0 0 24 24"><path d="M8 17V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.4"/><ellipse cx="17" cy="16" rx="3" ry="2.4"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M20 9V7H5a2 2 0 0 1 0-4h13v4M3 5v13c0 1.7 1 2.5 2.5 2.5H20V17M21 11h-5a2.5 2.5 0 1 0 0 5h5z"/><path d="M16.5 13.5h.2"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M19 12H4m6-6-6 6 6 6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M5 10a8 8 0 1 1 1.5 7M4 5v6h6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="page" viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5zM14 2v5h5M9 12h6M9 16h6"/></symbol>
+    <symbol id="post" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 5l10 8L22 5M3 18l6-7m12 7-6-7"/></symbol>
+    <symbol id="signature" viewBox="0 0 120 126"><path d="M39 36C21 2 77 30 98 11C81 24 80 46 69 84C54 134 5 121 18 98C25 86 43 90 43 101M62 88C76 44 87 18 98 11"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <div class="scene" aria-hidden="true"><div class="twinkle"></div><div class="motes"></div></div>
+  <p id="gate" role="status">Scanne la carte pour ouvrir ton cadeau.</p>
+  <main hidden>
+    <section id="invite" hidden class="screen" aria-labelledby="name">
+      <div class="greeting">
+        <div class="crest" aria-hidden="true">
+          <svg viewBox="0 0 220 86">
+            <g stroke="currentColor" stroke-width=".8" fill="none" id="rays"></g>
+            <use href="#star" x="85" y="18" width="50" height="50"/>
+            <use href="#star" x="38" y="25" width="10" height="10"/>
+            <use href="#star" x="166" y="48" width="12" height="12"/>
+          </svg>
+        </div>
+        <p class="edition"></p>
+        <h1 id="name"></h1>
+        <svg class="thread" viewBox="0 0 500 82" aria-hidden="true">
+          <defs><linearGradient id="wire"><stop stop-color="#b38645" stop-opacity="0"/><stop offset=".25" stop-color="#f6c577"/><stop offset=".5" stop-color="#ffeac4"/><stop offset=".76" stop-color="#f3c079"/><stop offset="1" stop-color="#cb9545" stop-opacity="0"/></linearGradient></defs>
+          <path pathLength="1" d="M0 55C99 58 112 6 207 31S317 78 316 52C315 34 266 41 240 53S185 60 196 48C228 17 377 61 406 29S360 8 383 29Q407 49 500 32"/>
+          <use href="#star" x="230" y="44" width="18" height="18"/>
+        </svg>
+        <p class="phrase"></p>
+      </div>
+      <div class="choice">
+        <button id="audible" class="primary"><svg><use href="#music"/></svg>Ouvrir avec le son</button>
+        <button id="silent" class="quiet"><svg><use href="#mute"/></svg>Ouvrir en silence</button>
+      </div>
+    </section>
+    <header hidden>
+      <button id="sound" class="round" aria-label="Activer le son"><svg><use href="#mute"/></svg></button>
+      <button id="skip" hidden>Passer</button>
+      <button id="wallet" class="pill"><svg><use href="#book"/></svg>Mes cadeaux</button>
+      <button id="collection" class="pill" hidden><svg><use href="#arrow"/></svg><span>Les cartes</span></button>
+    </header>
+    <section id="table" class="screen" hidden aria-labelledby="heading">
+      <div class="signature">
+        <p class="edition"></p>
+        <h1 id="heading" tabindex="-1"></h1>
+      </div>
+      <div id="board"></div>
+      <p class="instruction">Choisis la carte qui t’attire.</p>
+      <button id="end-link" hidden class="quiet"><svg><use href="#post"/></svg><span></span></button>
+      <div class="finial" aria-hidden="true"><svg><use href="#star"/></svg></div>
+    </section>
+    <section id="sheet" class="screen" hidden aria-labelledby="title">
+      <div id="frame" class="print"></div>
+      <div id="prose" hidden>
+        <div class="edition" id="subtitle"></div>
+        <h1 id="title" tabindex="-1"></h1>
+        <p id="note"></p>
+        <p id="still" hidden></p>
+        <a id="action" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span></span><svg><use href="#out"/></svg></a>
+        <button id="inspect" hidden><svg><use href="#page"/></svg><span></span></button>
+        <button id="back" class="primary"><svg><use href="#arrow"/></svg>Revenir aux cartes</button>
+        <button id="replay" class="quiet"><svg><use href="#again"/></svg>Revoir l’ouverture</button>
+      </div>
+    </section>
+    <section id="album" class="screen" hidden aria-labelledby="album-title">
+      <div class="paper">
+        <div class="bookmark" aria-hidden="true"><svg><use href="#star"/></svg></div>
+        <h1 id="album-title" tabindex="-1">Mes cadeaux</h1>
+        <button id="album-link" hidden><svg><use href="#post"/></svg><span></span></button>
+        <div id="items"></div>
+        <div id="empty"><p>Tes cadeaux se glisseront ici au fil des découvertes.</p>
+          <button class="primary" id="choose">Choisir une carte</button>
+        </div>
+        <div id="access" hidden>
+          <button id="remember">Garder l’accès sur cet appareil</button>
+          <button id="forget" hidden>Oublier l’accès</button>
+          <p id="access-info">Reviens sans rescanner ta carte. Toute personne utilisant ce navigateur déverrouillé pourra aussi voir tes cadeaux.</p>
+          <p id="available" hidden>Disponible hors ligne</p>
+        </div>
+        <button id="settings" aria-label="Paramètres">•••</button>
+      </div>
+    </section>
+    <section id="ceremony" hidden aria-labelledby="final-title">
+      <svg id="threads" aria-hidden="true"></svg>
+      <div class="end-content">
+        <h1 id="final-title" tabindex="-1"></h1>
+        <button id="open-envelope">
+          <span class="envelope" aria-hidden="true">
+            <span class="inner"></span><span class="fold"></span>
+            <span class="lid"></span><span class="wax"><svg><use href="#signature"/></svg></span>
+          </span>
+          <span id="open-label" class="primary"></span>
+        </button>
+        <button id="end-back" class="quiet"><svg><use href="#arrow"/></svg>Les cartes</button>
+      </div>
+    </section>
+    <section id="reading" class="screen" hidden>
+      <article class="paper writing" tabindex="-1">
+        <div class="letter-mark" aria-hidden="true"><svg><use href="#star"/></svg></div>
+        <div id="body-copy"></div>
+        <div class="finial" aria-hidden="true"><svg><use href="#star"/></svg></div>
+      </article>
+      <button id="from-letter" class="quiet"><svg><use href="#arrow"/></svg>Revenir aux cartes</button>
+    </section>
+    <div id="shade" hidden></div>
+    <div id="flight" hidden aria-hidden="true"></div>
+    <div id="interlude" hidden aria-hidden="true">
+      <div class="embers"></div>
+      <div id="stage-art"></div>
+      <div class="verse">
+        <svg class="diadem" viewBox="0 0 400 112">
+          <g class="corona">
+            <path d="M142 78a58 58 0 0 1 116 0" stroke-dasharray="1 6.59"/>
+            <path d="M200 6v26m-26 1-7-12m59 12 7-12m-77 31-13-7m101 7 13-7"/>
+            <path d="M155 78a45 45 0 0 1 90 0" stroke-dasharray=".1 3.84"/>
+          </g>
+          <path class="strand-gold" pathLength="1" stroke="url(#silk)"
+            d="M0 64C68 61 85 105 138 88C168 78 151 61 144 77C137 93 178 96 200 76C222 56 230 95 264 90S271 60 262 79C250 106 348 59 400 75"/>
+          <use class="beacon" href="#star" x="170" y="46" width="60" height="60"/>
+          <path class="devotion" pathLength="1"
+            d="M125 83C159 84 179 78 200 94C156 61 193 44 200 67C212 39 243 65 200 94Q225 74 275 84"/>
+        </svg>
+        <p id="intertitle"></p>
+      </div>
+    </div>
+    <span id="spoken" role="status" aria-atomic="true"></span>
+    <div id="waiting" hidden role="status"><p>Ouverture en cours…</p>
+      <button id="retry" hidden>Réessayer</button><button id="cancel">Revenir aux cartes</button>
+    </div>
+    <div id="notice" role="status" hidden></div>
+  </main>
+  <dialog id="options" aria-labelledby="options-title" class="paper">
+    <button class="close" aria-label="Fermer"><svg><use href="#cross"/></svg></button>
+    <h2 id="options-title">Paramètres</h2>
+    <form id="code-form">
+      <label for="code">Code d’accès</label>
+      <input id="code" type="password" maxlength="4" inputmode="numeric" autocomplete="off" required>
+      <p id="wrong" role="status"></p><button class="primary">Continuer</button>
+    </form>
+    <div id="advanced" hidden>
+      <button id="export">Sauvegarder ma progression</button>
+      <button id="import">Restaurer ma progression</button>
+      <input id="file" type="file" hidden>
+      <button id="restart">Réinitialiser l’expérience</button>
+      <p role="status" id="import-status"></p>
+    </div>
+    <div id="confirm" hidden>
+      <p>Recommencer sur cet appareil ? Ton portefeuille sera vide jusqu’à ce que tu rouvres tes cartes. Tous tes cadeaux et documents seront conservés.</p>
+      <button class="primary" id="keep">Annuler</button>
+      <button id="reset">Oui, recommencer</button>
+    </div>
+  </dialog>
+  <dialog id="forget-check" class="paper" aria-labelledby="forget-title">
+    <h2 id="forget-title">Oublier l’accès ?</h2>
+    <p>Tu devras rescanner ta carte pour revenir. Tes découvertes seront conservées.</p>
+    <button class="primary" id="stay">Annuler</button>
+    <button id="leave">Oublier l’accès</button>
+  </dialog>
+  <dialog id="panel" class="paper" aria-labelledby="panel-title">
+    <button class="close" aria-label="Fermer"><svg><use href="#cross"/></svg></button>
+    <h2 id="panel-title"></h2>
+    <div id="info"></div>
+    <div id="pdf-tools" hidden>
+      <div class="document-buttons">
+        <a id="download" class="primary" hidden><svg><use href="#down"/></svg>Télécharger mon bon</a>
+        <button id="share" hidden>Enregistrer dans Fichiers</button>
+      </div>
+      <p id="status" role="status"></p>
+      <button id="try-file" hidden>Réessayer</button>
+      <div id="preview-box" hidden><div id="preview-image"></div></div>
+      <button id="zoom" hidden>Agrandir</button>
+      <a id="contact" rel="noreferrer"></a>
+    </div>
+    <button id="close-panel">Retour au cadeau</button>
+  </dialog>
+  <template id="silhouette">
+    <div class="footlights"></div>
+    <div class="silk-band top-band"></div>
+    <div class="silk-band bottom-band"></div>
+    <div class="tailor">
+      <svg viewBox="0 0 360 94">
+        <path class="seam" pathLength="1" stroke="url(#silk)" d="M0 66C98 84 78 21 135 45S183 79 207 48S300 78 360 55"/>
+        <g class="knot">
+          <path class="seam" pathLength="1" d="M158 83Q176 54 180 52C73 58 116 -22 180 52C210 -13 274 30 180 52Q195 62 206 81"/>
+          <path class="seam" pathLength="1" d="M182 53C138 45 110 16 127 14M182 54C204 42 233 20 217 16M183 56Q212 73 216 72M177 54Q165 59 147 78"/>
+          <use href="#star" x="169" y="41" width="22" height="22"/>
+        </g>
+      </svg>
+    </div>
+    <div class="catwalk"></div>
+    <div class="glints"></div>
+  </template>
+  <template id="crystal">
+    <div class="diffuser"></div>
+    <div class="rays"></div>
+    <div class="bloom">
+      <svg viewBox="0 0 240 270" class="cut">
+        <defs>
+          <linearGradient id="glass-bevel" x2="1" y2=".3">
+            <stop stop-color="#fffddd" stop-opacity=".85"/><stop offset=".09" stop-color="#ffeac1" stop-opacity=".2"/>
+            <stop offset=".31" stop-color="#90412b" stop-opacity=".35"/><stop offset=".57" stop-color="#ffd89a" stop-opacity=".18"/>
+            <stop offset=".83" stop-color="#fffcd6" stop-opacity=".66"/><stop offset="1" stop-color="#f8a549" stop-opacity=".14"/>
+          </linearGradient>
+          <linearGradient id="amber-nectar" x2="0" y2="1">
+            <stop stop-color="#fff3ac"/><stop offset=".07" stop-color="#f9aa42"/>
+            <stop offset=".68" stop-color="#ad3811"/><stop offset=".92" stop-color="#dc6130"/><stop offset="1" stop-color="#ffb83d"/>
+          </linearGradient>
+          <linearGradient id="gold-plate">
+            <stop stop-color="#a44a17"/><stop offset=".16" stop-color="#ffd687"/><stop offset=".29" stop-color="#fff3c8"/>
+            <stop offset=".43" stop-color="#cd7327"/><stop offset=".64" stop-color="#783112"/><stop offset=".9" stop-color="#ffc465"/><stop offset="1" stop-color="#ffe8b6"/>
+          </linearGradient>
+          <clipPath id="liquid"><path d="M107 88V100L63 121 51 142V212L68 229H172L189 212V142L177 121 133 100V88Z"/></clipPath>
+        </defs>
+        <ellipse cx="120" cy="248" rx="83" ry="3" fill="#ffcc7b" opacity=".58" stroke="none"/>
+        <path fill="url(#glass-bevel)" d="M92 76H148L150 92 197 111 210 137V221L185 245H55L30 221V137L43 111 90 92Z"/>
+        <g clip-path="url(#liquid)" stroke="none">
+          <g class="nectar">
+            <path fill="url(#amber-nectar)" d="M49 148Q120 139 191 148V237H49Z"/>
+            <ellipse cx="120" cy="148" rx="73" ry="4" fill="#fff1a7" opacity=".77"/>
+          </g>
+        </g>
+        <path fill="url(#glass-bevel)" d="M107 88V100L63 121 51 142V212L68 229H172L189 212V142L177 121 133 100V88Z"/>
+        <g opacity=".96">
+          <path d="M30 137L51 142 43 111 63 121 90 92 107 100M30 221L51 212 55 245 68 229H172L185 245 189 212 210 221M210 137L189 142 197 111 177 121 150 92 133 100"/>
+          <path d="M51 142H189M30 221L42 138 43 111M210 137L201 214 185 245M55 245L74 236H166L185 245" opacity=".74"/>
+          <path fill="#fffde1" opacity=".4" stroke="none" d="M32 137L47 143V208L32 220ZM49 116L82 103 58 142ZM188 213L208 221 177 228ZM193 139L207 136 193 116Z"/>
+        </g>
+        <g class="cap">
+          <path fill="url(#glass-bevel)" d="M89 6H151L166 22 139 56H101L74 22Z"/>
+          <path d="M89 6L100 22 120 56 140 22 151 6M74 22H166M100 22L120 6 140 22M74 22L120 56 166 22" opacity=".9"/>
+          <path fill="#ffecb6" opacity=".56" d="M89 6L120 6 100 22 74 22ZM140 22L120 56 166 22Z"/>
+          <path fill="url(#gold-plate)" d="M103 54H137V75H103Z"/>
+        </g>
+        <rect x="88" y="68" width="64" height="24" rx="4" fill="url(#gold-plate)"/>
+        <path d="M89 72H151M89 87H151"/>
+        <g class="engraving">
+          <circle cx="120" cy="182" r="32" fill="#732e22" fill-opacity=".72"/>
+          <circle cx="120" cy="182" r="29" stroke-dasharray=".1 3.2"/>
+          <g class="corolla"></g>
+          <circle cx="120" cy="182" r="4" fill="#fff7c0"/>
+        </g>
+        <use class="flick" href="#star" x="10" y="114" width="47" height="47"/>
+        <use class="wink" href="#star" x="130" y="-15" width="42" height="42"/>
+      </svg>
+      <span class="essence"></span>
+    </div>
+    <div class="petals"></div>
+  </template>
+  <template id="breath">
+    <div class="halo-moon"></div>
+    <div class="veil-bank"></div>
+    <div class="pool">
+      <div class="mirror"></div>
+      <div class="rings"></div>
+      <div class="bud">
+        <svg viewBox="0 0 360 184">
+          <defs>
+            <linearGradient id="water-leaf" x2=".28" y2="1">
+              <stop stop-color="#fffce7" stop-opacity=".88"/><stop offset=".27" stop-color="#dcfff3" stop-opacity=".62"/>
+              <stop offset=".68" stop-color="#368e82" stop-opacity=".67"/><stop offset=".94" stop-color="#075954"/><stop offset="1" stop-color="#ffda91"/>
+            </linearGradient>
+          </defs>
+          <g class="lily"></g>
+          <path stroke="url(#silk)" d="M4 161Q180 159 356 161"/>
+          <use href="#star" class="pollen" x="156" y="135" width="48" height="48"/>
+        </svg>
+      </div>
+      <span class="dewdrop"></span>
+    </div>
+    <div class="fireflies"></div>
+  </template>
+  <template id="postscript">
+    <div class="tracks">
+      <svg viewBox="0 0 152 33" fill="currentColor">
+        <defs>
+          <g id="step" fill="currentColor" stroke="none">
+            <ellipse cx="-8" cy="-2" rx="2.3" ry="3.3" transform="rotate(-24 -8 -2)"/>
+            <ellipse cx="-3.3" cy="-7.1" rx="2.4" ry="3.7"/>
+            <ellipse cx="3.3" cy="-7.1" rx="2.4" ry="3.7"/>
+            <ellipse cx="8" cy="-2" rx="2.3" ry="3.3" transform="rotate(24 8 -2)"/>
+            <path d="M0 7C-12 12 -8 3 -2 0Q0 -1 2 0C8 3 12 12 0 7Z"/>
+          </g>
+        </defs>
+        <g transform="translate(46 22) rotate(45)"><use href="#step"/></g>
+        <g transform="translate(75 12) rotate(76)"><use href="#step"/></g>
+        <g transform="translate(105 20) rotate(104)"><use href="#step"/></g>
+      </svg>
+    </div>
+  </template>
+</body>
+</html>
