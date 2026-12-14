@@ -307,7 +307,7 @@ export async function launch(bytes) {
     if(name==='album') album()
     else $('#items').replaceChildren()
     if(name==='table') refreshCards()
-    if(name!=='reading')sound.hush(false)
+    sound.scene(name)
     window.scrollTo(0,0)
   }
   // Seul un numéro de visite sans donnée descriptive est inscrit dans l’historique.
