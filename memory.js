@@ -256,14 +256,17 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
         return s
       })
     },
-    async encore(leaving = () => false) {
-      // Mise en file après read(), même lors d'un clic immédiat.
-      // Un seul onglet peut valider la première sortie vers les cadeaux.
+    async encore(leaving = () => false, displayed = false) {
+      // La présentation atteste aussi la lecture de la lettre. Les deux
+      // faits restent cohérents même si la première écriture a échoué.
       const expected = generation
       let claimed = false
       const state = await mutate(s => {
-        claimed = s.encore === 0 && s.read && s.order.length === 4 && leaving()
-        if (claimed) s.encore = 1
+        claimed = s.encore === 0 && (s.read || displayed) && s.order.length === 4 && leaving()
+        if (claimed) {
+          s.presented = s.read = true
+          s.encore = 1
+        }
         return s
       })
       return claimed && !closed && expected === generation && state.encore === 1

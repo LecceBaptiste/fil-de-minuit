@@ -1,7 +1,7 @@
 import {box,importKey,read} from './box.js'
-import {createMemory,recall} from './memory.js'
+import {createMemory,recall} from './memory.js?v=final5'
 import {createSound} from './sound.js'
-import {createVoices} from './voices.js'
+import {createVoices} from './voices.js?v=final5'
 import {canFly,fly,durations,refit} from './motion.js'
 import {cues} from './timing.js'
 import {scene,resetStage,warmSet,fadeToGift} from './scenes.js'
@@ -147,7 +147,7 @@ export async function launch(bytes) {
     }
     voices?.activity(active)
   })
-  let task, page, departure, chosen=0, remembered=!!saved, zero=0, dismissed=false
+  let task, page, chosen=0, remembered=!!saved, zero=0, dismissed=false
   let volatile = false
   const memory = await createMemory({
     id:meta.id,ids:cards.map(c=>c.id),seal:cipher.seal,unseal:cipher.unseal,
@@ -371,7 +371,6 @@ export async function launch(bytes) {
     $('#prose').style.visibility=''
   }
   function stop(){
-    departure=null
     voices.release()
     if(task) {
       clearTimeout(task.timeout)
@@ -489,15 +488,15 @@ export async function launch(bytes) {
       stop()
       view('reading')
       setText('#body-copy',value)
+      // Dès que le texte est visible, même si l'historique est indisponible.
+      if(!memory.state.read)memory.read().then(links).catch(()=>{})
       voices.prepare(4)
       if(!fromHistory)voices.cue()
       $('.writing').setAttribute('aria-label',index.closing)
-      if(!fromHistory)route('reading',true)
-      focus($('.writing'))
-      if(!memory.state.read){
-        await memory.read()
-        links()
+      if(!fromHistory){
+        try{route('reading',true)}catch{/* Le texte reste ouvert. */}
       }
+      focus($('.writing'))
     }catch{
       if(openingText!==request)return
       openingText=null
@@ -715,18 +714,12 @@ export async function launch(bytes) {
   }
   // Seul le bouton de la lettre ouverte mène à la première surprise.
   // La navigation par historique et les autres sorties ne passent pas ici.
-  $('#wallet').onclick=async()=>{
-    if(departure||voices.showing||locked)return
-    if(page!=='reading'||!full()||memory.state.encore||!$('#body-copy').textContent)return toAlbum()
-    const visit=departure={}
-    const leaving=()=>departure===visit&&page==='reading'&&!locked
-    // Garder l'activation Safari dans le geste, avant l'écriture IndexedDB.
+  $('#wallet').onclick=event=>{
+    if(voices.showing||locked)return
+    if(page!=='reading'||!full()||voices.discovered||!$('#body-copy').textContent)return toAlbum()
+    // Ouvrir et amorcer le son dans le geste. La sauvegarde suit l'affichage.
     if(!sound.requested&&pref('silent')==='0')enableSound()
-    const first=await memory.encore(leaving).catch(()=>false)
-    if(!leaving())return
-    departure=null
-    if(first&&voices.firstRecap())return
-    toAlbum()
+    voices.firstRecap(event)
   }
   $('#collection').onclick=$('#choose').onclick=$('#back').onclick=()=>toTable()
   $('#skip').onclick=skip

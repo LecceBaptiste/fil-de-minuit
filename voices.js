@@ -36,7 +36,10 @@ function bonusFade(param,target,now,duration){
 // jamais être validée par l'événement ended envoyé ensuite par le navigateur.
 export function createVoices({sound,get,memory,canPresent,reduced,enable,onArrival}) {
   const panel=$('postlude')
-  let current=null,page='',tick,closing,intro,interrupted,firstVisit=false
+  let current=null,page='',tick,closing,intro,interrupted,firstVisit=null
+  // L'interface ne dépend pas du temps de réponse du stockage chiffré.
+  let seen=0
+  const progress=()=>Math.max(seen,memory.state.encore)
   let asleep=document.hidden
   const lines=$('listening-line')
   for(let i=0;i<41;i++){
@@ -81,11 +84,11 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
     }
   }
   function links(){
-    const s=memory.state
-    const visible=s.encore>0&&page!=='invite'&&!panel.open&&canPresent()
+    const level=progress()
+    const visible=level>0&&page!=='invite'&&!panel.open&&canPresent()
     $('extras').hidden=!visible
     $('encore').hidden=!visible
-    $('outtakes').hidden=!visible||s.encore!==2
+    $('outtakes').hidden=!visible||level!==2
   }
   function restore(t){
     if(!t.mix)return
@@ -152,12 +155,12 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
     t.want=false
     display()
     // La sauvegarde d'un cadeau reste subordonnée à sa révélation visuelle.
-    await memory.hear(t.i)
-    if(current!==t)return
-    links()
-    if(t.i===5&&t.status==='ended'&&panel.open){
+    if(t.i===5&&panel.open){
+      seen=2
       closing=setTimeout(()=>{if(current===t&&t.status==='ended')closeShow()},1350)
     }
+    await memory.hear(t.i)
+    if(current===t)links()
   }
   function play(t){
     if(current!==t||!t.want||!t.buffer||t.node||!sound.active||asleep)return
@@ -268,10 +271,15 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
     if(!panel.open)return
     const end=current?.i
     const arrival=firstVisit&&navigate
-    firstVisit=false
+    firstVisit=null
     if(panel.classList.contains('first'))sound.stop()
     release()
-    panel.close()
+    if(panel.dataset.inline){
+      panel.removeAttribute('open')
+      delete panel.dataset.inline
+      panel.style.removeProperty('z-index')
+      document.querySelector('main').inert=false
+    }else panel.close()
     // Garder le texte et la position de défilement, avec reprise manuelle
     // de la voix interrompue.
     if(interrupted){
@@ -286,15 +294,30 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
     const target=end===5?$('encore'):$('outtakes')
     if(!target.hidden)target.focus({preventScroll:true})
   }
-  function show(i,first=false){
-    if(panel.open||!canPresent()||!memory.state.read||memory.state.encore<(i===5?1:2))return false
+  function show(i,gesture=null){
+    if(panel.open)return false
+    const first=!!gesture
+    if(!first&&(!canPresent()||progress()<(i===5?1:2)))return false
     const long=i===5&&!reduced()
     panel.classList.toggle('first',long)
     panel.classList.toggle('last',i===6)
     $('postlude-kicker').textContent=i===5?'Après minuit':'Dernière prise'
     $('postlude-name').textContent=i===5?'Tu croyais que c’était fini ?':'Le bêtisier'
-    panel.showModal()
-    firstVisit=first
+    try{panel.showModal()}catch{
+      // Repli si le navigateur refuse l'ouverture modale.
+      panel.dataset.inline='1'
+      panel.style.zIndex='1000'
+      document.querySelector('main').inert=true
+      panel.setAttribute('open','')
+    }
+    if(first){
+      const visit=firstVisit={x:gesture.clientX,y:gesture.clientY,at:gesture.timeStamp}
+      seen=1
+      memory.encore(()=>true,true).then(won=>{
+        // Deux onglets ont pu recevoir le geste au même instant.
+        if(!won&&firstVisit===visit&&memory.state.encore)closeShow()
+      }).catch(()=>{})
+    }
     if(!first&&current&&current.i<=4){
       const {i,status}=current
       interrupted={i,offset:position(current),want:false,
@@ -302,12 +325,12 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
     }
     links()
     prepare(i)
-    $('postlude-name').focus({preventScroll:true})
     if(!first&&!sound.active)enable()
-    if(long)sound.wink()
+    if(long)try{sound.wink()}catch{/* La voix reste prioritaire. */}
     cue(!first)
     $('bonus-play').hidden=long&&sound.active
     if($('bonus-play').hidden)intro=setTimeout(()=>{$('bonus-play').hidden=false},2350)
+    $('postlude-name').focus({preventScroll:true})
     return true
   }
   function hide(){
@@ -322,6 +345,7 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
     if(sound.active)activity(true)
   }
   function reset(){
+    seen=0
     interrupted=null
     closeShow(false)
     release()
@@ -330,10 +354,16 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
   $('listening').onclick=$('bonus-play').onclick=toggle
   $('outtakes').onclick=()=>show(6)
   $('encore').onclick=()=>show(5)
-  $('bonus-close').onclick=()=>closeShow()
+  $('bonus-close').onclick=e=>{
+    // Sur mobile la croix peut se trouver exactement sous le second tap.
+    const v=firstVisit
+    if(v&&e.detail&&e.timeStamp-v.at<450&&Math.hypot(e.clientX-v.x,e.clientY-v.y)<24)return
+    closeShow()
+  }
   panel.oncancel=e=>{e.preventDefault();closeShow()}
   return {activity,prepare,cue,screen,release,hide,resume,reset,links,closeShow,
-    firstRecap:()=>page==='reading'&&show(5,true),
+    firstRecap:gesture=>page==='reading'&&!progress()&&show(5,gesture),
+    get discovered(){return progress()>0},
     get showing(){return panel.open},
     get idle(){return current?.status==='idle'},
     get slot(){return current?.i},
