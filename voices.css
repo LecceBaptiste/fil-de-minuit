@@ -6,13 +6,50 @@
 [data-state="playing"] .listen-icon{border:0;border-inline:3px solid var(--gold);width:10px}
 [data-state="loading"] .listen-icon{border-radius:50%;width:14px;height:14px;border:2px solid #edd39969;border-top-color:var(--gold);animation:winding 1.1s linear infinite}
 #listening{padding-inline:13px;gap:8px}
-#outtakes{margin-left:10px;margin-right:auto;gap:7px;animation:little-secret .85s both}
-#outtakes span:first-child{font-size:1.13rem;line-height:1}
-#encore{color:#742239;margin:-6px auto 10px;font-size:.86rem}
-#encore svg{width:17px}
+/* Les deux rappels partagent une seule bordure dans la navigation. */
+#extras{
+  display:flex;align-items:center;flex:none;margin:0 auto 0 12px;
+  border:1px solid #ebcd8f77;border-radius:32px;color:#ffe9c2;
+  background:linear-gradient(115deg,#18352bf5,#071b18f5);box-shadow:0 3px 14px #0002;
+  animation:little-secret .85s both
+}
+#extras button{
+  position:relative;gap:7px;border:0;padding:0 15px;white-space:nowrap;box-shadow:none;
+  background:none;backdrop-filter:none;-webkit-backdrop-filter:none
+}
+#extras button:active{background:#ffdf981c}
+@media(hover:hover){#extras button:hover{background:#ffdf9814;color:white}}
+#extras [aria-hidden]{font-size:1rem;line-height:1}
+#outtakes::before{
+  content:"";position:absolute;left:0;top:20%;height:60%;width:1px;
+  background:linear-gradient(transparent,#f4d395a3,transparent)
+}
+#listening:not([hidden])+#extras{margin:0}
+@media(max-width:740px){
+  header:has(#extras:not([hidden])){padding-inline:clamp(7px,3vw,16px)}
+  #extras{margin:0}
+  #extras button{padding-inline:9px;gap:4px;font-size:.76rem}
+  #extras [aria-hidden]{font-size:.94rem}
+  #extras:not(:has(#outtakes[hidden])) .extended{display:none}
+  #outtakes>span:first-child::first-letter{text-transform:uppercase}
+  #extras:not([hidden])~.pill{padding-inline:10px;gap:7px;font-size:.78rem;white-space:nowrap}
+}
+@media(max-width:565px){
+  #listening:not([hidden])+#extras button>span:first-child{display:none}
+  #listening:not([hidden])+#extras button{padding:0}
+  #listening:has(+#extras:not([hidden])){padding-inline:8px;font-size:.74rem;gap:5px}
+}
+@media(max-width:425px){
+  #extras:not([hidden])~.pill svg{display:none}
+}
+@media(max-width:389px){
+  #extras button{padding-inline:7px;gap:3px;font-size:.71rem}
+  #extras:not([hidden])~.pill{padding-inline:9px;gap:5px;font-size:.73rem}
+  #listening:has(+#extras:not([hidden])) .listen-label{display:none}
+}
 @media(max-width:365px){
-  #outtakes{margin-left:4px;padding-inline:8px}
-  #outtakes span:last-child{display:none}
+  #listening[hidden]+#extras:has(#outtakes:not([hidden])) button{flex-direction:column-reverse;gap:2px;line-height:1.05;font-size:.68rem}
+  #extras .extended{display:none}
   #listening{font-size:.72rem;padding-inline:8px;gap:6px}
 }
 @keyframes little-secret{0%{opacity:0;transform:translateX(-4px) rotate(-6deg)}60%{opacity:1;transform:rotate(3deg)}}
@@ -71,5 +108,5 @@
   #listening-line{margin:4px 0}
 }
 @media(prefers-reduced-motion:reduce){
-  #postlude,#postlude *,#outtakes,.listen *{animation:none!important;transition:none!important}
+  #postlude,#postlude *,#extras,.listen *{animation:none!important;transition:none!important}
 }

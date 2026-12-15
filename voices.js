@@ -34,9 +34,9 @@ function bonusFade(param,target,now,duration){
 
 // Une seule prise décodée à la fois. La lecture d'une source arrêtée ne peut
 // jamais être validée par l'événement ended envoyé ensuite par le navigateur.
-export function createVoices({sound,get,memory,canPresent,reduced,enable,withSound=()=>false}) {
+export function createVoices({sound,get,memory,canPresent,reduced,enable,onArrival}) {
   const panel=$('postlude')
-  let current=null,page='',tick,closing,intro,waiting,interrupted
+  let current=null,page='',tick,closing,intro,interrupted,firstVisit=false
   let asleep=document.hidden
   const lines=$('listening-line')
   for(let i=0;i<41;i++){
@@ -82,11 +82,10 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,withSou
   }
   function links(){
     const s=memory.state
-    schedule(s)
-    const shelf=(page==='table'||page==='album')&&canPresent()&&!panel.open
-    $('outtakes').hidden=!(shelf&&s.encore===2)
-    $('encore').hidden=!(page==='album'&&s.encore>0)
-    $('encore').querySelector('span').textContent=s.encore===2?'Réécouter la surprise':'Retrouver la surprise'
+    const visible=s.encore>0&&page!=='invite'&&!panel.open&&canPresent()
+    $('extras').hidden=!visible
+    $('encore').hidden=!visible
+    $('outtakes').hidden=!visible||s.encore!==2
   }
   function restore(t){
     if(!t.mix)return
@@ -260,50 +259,16 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,withSou
     display()
   }
 
-  function cancelWait(){
-    clearTimeout(waiting?.timer)
-    waiting=null
-  }
-  // L'échéance vient de la première apparition du texte et survit à la
-  // navigation. Un film peut différer la fenêtre, jamais réarmer les 7 s.
-  const ready=()=>!asleep&&!document.hidden&&!panel.open&&canPresent()
-  function schedule(s){
-    if(!s.read||s.order.length!==4||page==='invite')return cancelWait()
-    if(waiting?.busy)return
-    if(!waiting?.won){
-      if(s.encore||!s.due)return cancelWait()
-      if(waiting?.due!==s.due){
-        cancelWait()
-        waiting={due:s.due}
-      }
-    }
-    const job=waiting
-    if(asleep||document.hidden||job.timer!=null)return
-    const left=Math.max(0,job.due-Date.now())
-    job.timer=setTimeout(()=>present(job),left||(!ready()?100:0))
-  }
-  async function present(job){
-    if(job!==waiting)return
-    job.timer=null
-    if(ready()&&!job.won&&Date.now()>=job.due){
-      job.busy=true
-      job.won=await memory.encore(()=>job===waiting&&ready()).catch(()=>false)
-      job.busy=false
-      if(job!==waiting)return
-    }
-    // L'écran ou la visibilité peuvent avoir changé pendant l'écriture
-    // chiffrée. Attendre l'affichage effectif dans l'onglet sélectionné.
-    if(job.won&&ready())show(5,true)
-    links()
-  }
   function screen(next){
     page=next
     links()
     display()
   }
-  function closeShow(){
+  function closeShow(navigate=true){
     if(!panel.open)return
     const end=current?.i
+    const arrival=firstVisit&&navigate
+    firstVisit=false
     if(panel.classList.contains('first'))sound.stop()
     release()
     panel.close()
@@ -316,20 +281,21 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,withSou
     }
     for(const bar of lines.children)bar.removeAttribute('style')
     lines.removeAttribute('style')
+    if(arrival)return onArrival()
     links()
-    const target=end===5&&page==='album'?$('encore'):$('outtakes')
+    const target=end===5?$('encore'):$('outtakes')
     if(!target.hidden)target.focus({preventScroll:true})
   }
-  function show(i,automatic=false){
-    if(panel.open||!canPresent()||!memory.state.read||memory.state.encore<(i===5?1:2))return
-    const long=automatic&&!reduced()
+  function show(i,first=false){
+    if(panel.open||!canPresent()||!memory.state.read||memory.state.encore<(i===5?1:2))return false
+    const long=i===5&&!reduced()
     panel.classList.toggle('first',long)
     panel.classList.toggle('last',i===6)
     $('postlude-kicker').textContent=i===5?'Après minuit':'Dernière prise'
     $('postlude-name').textContent=i===5?'Tu croyais que c’était fini ?':'Le bêtisier'
     panel.showModal()
-    cancelWait()
-    if(current&&current.i<=4){
+    firstVisit=first
+    if(!first&&current&&current.i<=4){
       const {i,status}=current
       interrupted={i,offset:position(current),want:false,
         status:current.want||current.node?'paused':status}
@@ -337,19 +303,16 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,withSou
     links()
     prepare(i)
     $('postlude-name').focus({preventScroll:true})
-    if(!sound.active&&(!automatic||withSound()))enable()
+    if(!first&&!sound.active)enable()
     if(long)sound.wink()
-    cue(!automatic)
+    cue(!first)
     $('bonus-play').hidden=long&&sound.active
     if($('bonus-play').hidden)intro=setTimeout(()=>{$('bonus-play').hidden=false},2350)
+    return true
   }
   function hide(){
     if(asleep)return
     asleep=true
-    if(waiting?.timer!=null){
-      clearTimeout(waiting.timer)
-      waiting.timer=null
-    }
     activity(false)
   }
   function resume(){
@@ -359,19 +322,18 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,withSou
     if(sound.active)activity(true)
   }
   function reset(){
-    cancelWait()
     interrupted=null
-    closeShow()
-    cancelWait()
+    closeShow(false)
     release()
-    $('encore').hidden=$('outtakes').hidden=true
+    $('extras').hidden=$('encore').hidden=$('outtakes').hidden=true
   }
   $('listening').onclick=$('bonus-play').onclick=toggle
   $('outtakes').onclick=()=>show(6)
   $('encore').onclick=()=>show(5)
-  $('bonus-close').onclick=closeShow
+  $('bonus-close').onclick=()=>closeShow()
   panel.oncancel=e=>{e.preventDefault();closeShow()}
   return {activity,prepare,cue,screen,release,hide,resume,reset,links,closeShow,
+    firstRecap:()=>page==='reading'&&show(5,true),
     get showing(){return panel.open},
     get idle(){return current?.status==='idle'},
     get slot(){return current?.i},

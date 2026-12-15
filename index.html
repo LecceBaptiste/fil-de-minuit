@@ -79,7 +79,10 @@
     <header hidden>
       <button id="sound" class="round" aria-label="Activer le son"><svg><use href="#mute"/></svg></button>
       <button id="listening" class="listen" hidden><span class="listen-icon" aria-hidden="true"></span><span class="listen-label"></span></button>
-      <button id="outtakes" hidden aria-label="Le bêtisier"><span aria-hidden="true">🥨</span><span>Le bêtisier</span></button>
+      <div id="extras" role="group" aria-label="Bonus" hidden>
+        <button id="encore" hidden aria-label="Récap alsacien" title="Récap alsacien"><span>Récap<span class="extended"> alsacien</span></span><span aria-hidden="true">🥨</span></button>
+        <button id="outtakes" hidden aria-label="Le bêtisier" title="Le bêtisier"><span><span class="extended">Le </span>bêtisier</span><span aria-hidden="true">😂</span></button>
+      </div>
       <button id="skip" hidden>Passer</button>
       <button id="wallet" class="pill"><svg><use href="#book"/></svg>Mes cadeaux</button>
       <button id="collection" class="pill" hidden><svg><use href="#arrow"/></svg><span>Les cartes</span></button>
@@ -112,7 +115,6 @@
         <div class="bookmark" aria-hidden="true"><svg><use href="#star"/></svg></div>
         <h1 id="album-title" tabindex="-1">Mes cadeaux</h1>
         <button id="album-link" hidden><svg><use href="#post"/></svg><span></span></button>
-        <button id="encore" hidden><svg><use href="#again"/></svg><span>Réécouter la surprise</span></button>
         <div id="items"></div>
         <div id="empty"><p>Tes cadeaux se glisseront ici au fil des découvertes.</p>
           <button class="primary" id="choose">Choisir une carte</button>

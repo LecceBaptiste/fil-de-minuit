@@ -147,7 +147,7 @@ export async function launch(bytes) {
     }
     voices?.activity(active)
   })
-  let task, page, chosen=0, remembered=!!saved, zero=0, dismissed=false
+  let task, page, departure, chosen=0, remembered=!!saved, zero=0, dismissed=false
   let volatile = false
   const memory = await createMemory({
     id:meta.id,ids:cards.map(c=>c.id),seal:cipher.seal,unseal:cipher.unseal,
@@ -328,7 +328,7 @@ export async function launch(bytes) {
   }
   voices=createVoices({
     sound,get,memory,reduced,enable:enableSound,
-    withSound:()=>pref('silent')==='0',
+    onArrival:()=>toAlbum(),
     canPresent:()=>!locked&&!document.hidden&&(!task||task.failed)&&!openingText&&
       (!cover||!$('#open-envelope').disabled)&&page!=='invite'&&!$('dialog[open]')
   })
@@ -371,6 +371,7 @@ export async function launch(bytes) {
     $('#prose').style.visibility=''
   }
   function stop(){
+    departure=null
     voices.release()
     if(task) {
       clearTimeout(task.timeout)
@@ -712,7 +713,21 @@ export async function launch(bytes) {
       if(voices.idle&&(voices.showing||page==='sheet'||page==='reading'))voices.cue()
     }
   }
-  $('#wallet').onclick=()=>toAlbum()
+  // Seul le bouton de la lettre ouverte mène à la première surprise.
+  // La navigation par historique et les autres sorties ne passent pas ici.
+  $('#wallet').onclick=async()=>{
+    if(departure||voices.showing||locked)return
+    if(page!=='reading'||!full()||memory.state.encore||!$('#body-copy').textContent)return toAlbum()
+    const visit=departure={}
+    const leaving=()=>departure===visit&&page==='reading'&&!locked
+    // Garder l'activation Safari dans le geste, avant l'écriture IndexedDB.
+    if(!sound.requested&&pref('silent')==='0')enableSound()
+    const first=await memory.encore(leaving).catch(()=>false)
+    if(!leaving())return
+    departure=null
+    if(first&&voices.firstRecap())return
+    toAlbum()
+  }
   $('#collection').onclick=$('#choose').onclick=$('#back').onclick=()=>toTable()
   $('#skip').onclick=skip
   $('#replay').onclick=()=>openCard(chosen,'replay')
@@ -807,7 +822,7 @@ export async function launch(bytes) {
     if(!memory.persistent)notice('Remise à zéro pour cette visite seulement. Le stockage est indisponible.',6500)
   }
   window.onpopstate=e=>{
-    if(voices.showing)voices.closeShow()
+    if(voices.showing)voices.closeShow(false)
     const prev=trail.get(e.state?.n)
     const target=prev?.zero===zero?prev.name:'table'
     if(panelIsUp()&&target==='sheet'){closeDialogs();return}
