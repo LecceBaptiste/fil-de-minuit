@@ -1,6 +1,7 @@
 import {box,importKey,read} from './box.js'
 import {createMemory,recall} from './memory.js'
 import {createSound} from './sound.js'
+import {createVoices} from './voices.js'
 import {canFly,fly,durations,refit} from './motion.js'
 import {cues} from './timing.js'
 import {scene,resetStage,warmSet,fadeToGift} from './scenes.js'
@@ -138,9 +139,13 @@ export async function launch(bytes) {
   }
   const back = await picture(index.back)
   document.documentElement.style.setProperty('--back','url("'+back.src+'")')
+  let voices
   const sound = createSound(active=>{
-    $('#sound').setAttribute('aria-label',active?'Couper le son':'Activer le son')
-    $('#sound use').setAttribute('href',active?'#voice':'#mute')
+    for(const id of ['#sound','#bonus-sound']){
+      $(id).setAttribute('aria-label',active?'Couper le son':'Activer le son')
+      $(id+' use').setAttribute('href',active?'#voice':'#mute')
+    }
+    voices?.activity(active)
   })
   let task, page, chosen=0, remembered=!!saved, zero=0, dismissed=false
   let volatile = false
@@ -161,6 +166,7 @@ export async function launch(bytes) {
   })
   function lock() {
     locked = true
+    voices.reset()
     sound.disable()
     endTracking()
     memory.close()
@@ -284,6 +290,7 @@ export async function launch(bytes) {
     show('.instruction',!visible)
     show('#table .finial',!visible)
     setText('#collection span',visible?'Revoir les cartes':'Les cartes')
+    voices.links()
   }
   function view(name) {
     page = name
@@ -308,11 +315,21 @@ export async function launch(bytes) {
     else $('#items').replaceChildren()
     if(name==='table') refreshCards()
     sound.scene(name)
+    voices.screen(name)
     window.scrollTo(0,0)
   }
   // Seul un numéro de visite sans donnée descriptive est inscrit dans l’historique.
   const trail=new Map()
   let counter=0, cover, openingText, offlineReady=false
+  function enableSound(){
+    save('silent','0')
+    sound.enable()
+  }
+  voices=createVoices({
+    sound,get,memory,reduced,enable:enableSound,
+    canPresent:()=>!locked&&!document.hidden&&!task&&!cover&&!openingText&&
+      (page==='table'||page==='album')&&!$('dialog[open]')
+  })
   history.scrollRestoration='manual'
   function route(name,push=false) {
     const n=++counter
@@ -327,6 +344,7 @@ export async function launch(bytes) {
   }
   function initial() {
     zero++
+    voices.reset()
     dismissed=false
     trail.clear()
     stop()
@@ -351,6 +369,7 @@ export async function launch(bytes) {
     $('#prose').style.visibility=''
   }
   function stop(){
+    voices.release()
     if(task) {
       clearTimeout(task.timeout)
       clearTimeout(task.late)
@@ -421,6 +440,7 @@ export async function launch(bytes) {
     if(page!=='table')view('table')
     const animated=arrive&&!reduced()
     const visit=cover={}
+    voices.links()
     $('#table').inert=true
     $('#table').classList.add('behind')
     const node=$('#ceremony')
@@ -466,6 +486,8 @@ export async function launch(bytes) {
       stop()
       view('reading')
       setText('#body-copy',value)
+      voices.prepare(4)
+      if(!fromHistory)voices.cue()
       $('.writing').setAttribute('aria-label',index.closing)
       if(!fromHistory)route('reading',true)
       focus($('.writing'))
@@ -492,10 +514,17 @@ export async function launch(bytes) {
     if(!lines || part>=lines.length || reduced() || t.skip){reveal(t);return}
     try {
       scene(t.i,part,lines[part])
+      // Laisser le cadran et les deux premiers messages du réveillon respirer.
+      if(part===(t.i===3?2:0))cueGift(t)
       setText('#spoken',lines[part])
       // Repartir du geste initial pour éviter d'accumuler le retard des rappels.
       t.timeout=setTimeout(()=>interlude(t,part+1),Math.max(0,t.started+cues[t.i][part+1]-performance.now()))
     } catch {sound.stop();t.still=true;reveal(t)}
+  }
+  function cueGift(t){
+    if(t.cued||!['open','replay'].includes(t.kind))return
+    t.cued=true
+    voices.cue()
   }
   function reveal(t) {
     if (task!==t || !t.portrait || document.hidden) return
@@ -503,6 +532,7 @@ export async function launch(bytes) {
     const c=cards[t.i]
     clearLayer()
     view('sheet')
+    cueGift(t)
     $('#sheet').classList.toggle('square',c.width===c.height)
     $('#sheet').classList.toggle('large',t.i===3)
     $('#frame').style.setProperty('--ratio',c.width+'/'+c.height)
@@ -546,10 +576,12 @@ export async function launch(bytes) {
     $('#sheet').inert=false
     $('#prose').style.visibility=''
     task=null
+    voices.links()
     if(t.kind!=='history') route('sheet',t.kind==='direct')
     focus($('#title'))
     if (!opened(t.i)) {
       memory.discover(cards[t.i].id).then(()=>{
+        if(voices.slot===t.i&&voices.finished)memory.hear(t.i).catch(()=>{})
         refreshCards()
         if(page==='album') album()
         links()
@@ -583,6 +615,8 @@ export async function launch(bytes) {
       await nextFrame()
       if(task!==t) return
     }
+    voices.prepare(i)
+    voices.links()
     show('#notice',false)
     for(const el of document.querySelectorAll('.slot')) el.classList.remove('arrive')
     $('#'+page).inert=true
@@ -662,12 +696,19 @@ export async function launch(bytes) {
   // Réessayer dans le geste même si Safari a laissé resume() en attente.
   // Les commandes explicites gardent la priorité, notamment le choix du silence.
   document.addEventListener('click',e=>{
-    if(e.isTrusted&&!e.target.closest('#sound,#audible,#silent'))sound.retry()
+    if(!e.isTrusted||e.target.closest('#sound,#bonus-sound,#audible,#silent,#listening,#bonus-play,#bonus-close'))return
+    // Au retour, le navigateur reste silencieux jusqu'à une ouverture explicite.
+    if(!sound.requested&&pref('silent')==='0'&&e.target.closest('.tile,#open-envelope,#replay,#end-link,#album-link')){
+      sound.enable()
+    }else sound.retry()
   },true)
-  $('#sound').onclick=()=>{
+  $('#sound').onclick=$('#bonus-sound').onclick=()=>{
     save('silent',sound.active?'1':'0')
     if(sound.active)sound.disable()
-    else sound.enable()
+    else {
+      sound.enable()
+      if(voices.idle&&(page==='sheet'||page==='reading'))voices.cue()
+    }
   }
   $('#wallet').onclick=()=>toAlbum()
   $('#collection').onclick=$('#choose').onclick=$('#back').onclick=()=>toTable()
@@ -739,7 +780,7 @@ export async function launch(bytes) {
     focus($('#code'))
   }
   for(const d of [dialog,forget])d.oncancel=e=>{e.preventDefault();dismiss(d)}
-  dialog.onclose=clearCode
+  dialog.onclose=()=>{clearCode();voices.links()}
   $('#options .close').onclick=$('#keep').onclick=()=>dismiss(dialog)
   $('#code-form').onsubmit=e=>{
     e.preventDefault()
@@ -757,12 +798,14 @@ export async function launch(bytes) {
   }
   $('#reset').onclick=async()=>{
     $('#reset').disabled=true
+    voices.reset()
     await memory.reset()
     initial()
     $('#reset').disabled=false
     if(!memory.persistent)notice('Remise à zéro pour cette visite seulement. Le stockage est indisponible.',6500)
   }
   window.onpopstate=e=>{
+    if(voices.showing)voices.closeShow()
     const prev=trail.get(e.state?.n)
     const target=prev?.zero===zero?prev.name:'table'
     if(panelIsUp()&&target==='sheet'){closeDialogs();return}
@@ -788,15 +831,21 @@ export async function launch(bytes) {
   function panelIsUp(){return $('#panel').open}
   function conceal() {
     document.body.classList.add('away')
+    voices.hide()
     sound.suspend()
     if(dialog.open||forget.open){closeDialogs();route('album')}
     if(cover || openingText){stop();view('table');route('table')}
-    else if(task && task.kind!=='enter')toTable(false)
+    else if(task?.portrait&&task.started&&!task.failed){
+      clearTimeout(task.timeout)
+      task.interrupted=true
+    }else if(task && task.kind!=='enter')toTable(false)
   }
   function resume() {
     if(!document.hidden&&!locked){
       document.body.classList.remove('away')
+      voices.resume()
       sound.resume()
+      if(task?.interrupted)skip()
       celebrate()
     }
   }

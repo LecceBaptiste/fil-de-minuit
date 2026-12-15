@@ -75,7 +75,7 @@ function instrument(ac,kind) {
 // Volume général, fréquence de coupure, place de l'orchestre et du carillon.
 const spaces={
   invite:[.94,18200,1,0], table:[1,19200,1,0], sheet:[.8,13000,1,0],
-  album:[.61,7300,.92,0], reading:[.44,1200,0,1], seal:[.30,850,0,.91]
+  album:[.61,7300,.92,0], reading:[.44,5300,.34,.82], seal:[.30,3400,.38,.84]
 }
 const movies=[
   {cut:4600,lift:.30,first:.095,turn:.068,release:.28},
@@ -85,7 +85,7 @@ const movies=[
 ]
 
 export function createSound(onChange = () => {}) {
-  let context, output, bed, foley, noise
+  let context, output, bed, foley, noise, duck, presence
   let requested = false, hidden = false, active = false, hushed = false
   let timer, pause, lastTick, silentSince, stuck=false
   let nextBar=0, bar=0, film=null, place='table'
@@ -104,8 +104,14 @@ export function createSound(onChange = () => {}) {
     output.connect(ac.destination)
     bed = ac.createGain()
     foley = ac.createGain()
-    bed.connect(output)
-    foley.connect(output)
+    // Deux étages séparés pour conserver les automations des films.
+    // Le signal vocal va directement au master, sans réverbération.
+    duck=ac.createGain()
+    presence=ac.createGain()
+    bed.connect(duck)
+    foley.connect(presence)
+    duck.connect(output)
+    presence.connect(output)
     bed.gain.value=0
     orchestra=ac.createGain()
     curtain=ac.createBiquadFilter()
@@ -152,8 +158,8 @@ export function createSound(onChange = () => {}) {
     }
     room.normalize = false
     room.buffer = impulse
-    bed.connect(room)
-    foley.connect(room)
+    duck.connect(room)
+    presence.connect(room)
     room.connect(output)
     // Deux réflexions du chant, filtrées et rejouées de part et d'autre
     // de la stéréo. Les bruitages gardent leur espace et leur attaque.
@@ -456,7 +462,7 @@ export function createSound(onChange = () => {}) {
     loading?.abort()
     loading=band=null
     nextBar=bar=nextPage=page=firstBeat=downbeat=retryAt=attempts=0
-    context=output=bed=foley=noise=null
+    context=output=bed=foley=noise=duck=presence=null
     stuck=false
   }
 
@@ -738,6 +744,17 @@ export function createSound(onChange = () => {}) {
     })
   }
 
+  // Trois grelots répondent au tracé du fil, sur les temps du morceau.
+  // La dernière note se dissipe avant le premier mot du rappel.
+  function wink(){
+    play(t=>{
+      const offset=band?((downbeat-t)%pulse+pulse)%pulse:.08
+      for(const [step,pitch,weight] of [[0,86,.079],[2,83,.056],[5,91,.092]]){
+        const at=t+offset+step*pulse
+        pluck(effects,at,hzOf(pitch),weight,.74)
+      }
+    })
+  }
   function finale(durationMs = 2850) {
     const scale = durationMs < 500 ? 0 : durationMs / 2850
     if (!active) {
@@ -757,12 +774,14 @@ export function createSound(onChange = () => {}) {
 
   return {
     get active() { return active },
+    get requested() { return requested },
+    get narration() { return context && {context,output,duck,presence} },
     enable() { requested = true; return wake(true) },
     retry() { if (requested && !active) return wake(true) },
     disable() { requested = false; rest() },
     suspend() { hidden = true; rest() },
     resume() { hidden = false; return wake() },
-    open, stop, finale, scene,
+    open, stop, finale, scene, wink,
     hush(quiet) { setQuiet(Boolean(quiet)) },
     paper() { play(rustle) }
   }

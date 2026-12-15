@@ -1,0 +1,356 @@
+import {tracks} from './tracks.js'
+
+// Correction de niveau à la lecture, en dB. Les fichiers restent intacts.
+// Niveau intégré visé autour de -19 LUFS avant le volume général.
+const trims=[2.6,2.4,2.5,2.9,2.4,2.6,-1.2]
+const $=id=>document.getElementById(id)
+const clock=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
+const labels={
+  idle:'Écouter',loading:'Chargement',playing:'Pause',paused:'Reprendre',
+  blocked:'Activer le son',error:'Réessayer',ended:'Réécouter'
+}
+function ease(param,level,tau,at){
+  if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(at)
+  else {
+    const current=param.value
+    param.cancelScheduledValues(at)
+    param.setValueAtTime(current,at)
+  }
+  param.setTargetAtTime(level,at,tau)
+}
+
+// Une seule prise décodée à la fois. La lecture d'une source arrêtée ne peut
+// jamais être validée par l'événement ended envoyé ensuite par le navigateur.
+export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
+  const panel=$('postlude')
+  let current=null,page='',tick,closing,intro,waiting,launch=0
+  let asleep=document.hidden,letterFinished=false
+  const lines=$('listening-line')
+  for(let i=0;i<41;i++){
+    const v=document.createElement('i')
+    lines.append(v)
+  }
+  // Silhouette sonore du bonus, calculée après déchiffrement uniquement.
+  // Il ne reste que 41 hauteurs dans l'interface pendant l'écoute.
+  function waveform(buffer){
+    const data=buffer.getChannelData(0)
+    const span=data.length/lines.childElementCount
+    for(const [j,bar] of Array.from(lines.children).entries()){
+      let sum=0
+      for(let k=Math.floor(j*span);k<Math.floor((j+1)*span);k+=16)sum+=data[k]**2
+      const rms=Math.sqrt(16*sum/span)
+      bar.style.setProperty('--length',Math.round(4+Math.min(33,79*Math.sqrt(rms)))+'px')
+    }
+  }
+  const position=t=>t.node ? Math.max(t.offset,Math.min(t.buffer.duration,t.offset+t.ctx.currentTime-t.start)) : t.offset
+  function display(){
+    const t=current
+    const button=panel.open ? $('bonus-play') : $('listening')
+    $('listening').hidden=!(t&&t.i<=4&&!panel.open&&
+      (page==='reading'&&t.i===4||page==='sheet'&&t.i<4))
+    if(!t)return
+    const status=t.status
+    const time=position(t)
+    const duration=t.buffer?.duration||0
+    const pct=(status==='ended'?100:duration?100*time/duration:0)
+    if(button.dataset.state!==status){
+      button.dataset.state=status
+      button.setAttribute('aria-label',labels[status]+' · message vocal')
+    }
+    const label=button.querySelector('.listen-label')
+    const caption=status==='playing'
+      ? (panel.open?'Pause · ':'')+clock(Math.ceil(duration-time)):labels[status]
+    if(label.textContent!==caption)label.textContent=caption
+    button.style.setProperty('--progress',pct+'%')
+    if(panel.open){
+      lines.classList.toggle('live',status==='playing')
+      lines.style.setProperty('--level',pct+'%')
+    }
+  }
+  function links(){
+    const s=memory.state
+    const shelf=(page==='table'||page==='album')&&canPresent()&&!panel.open
+    $('outtakes').hidden=!(shelf&&s.encore===2)
+    $('encore').hidden=!(page==='album'&&s.encore>0)
+    $('encore').querySelector('span').textContent=s.encore===2?'Réécouter la surprise':'Retrouver la surprise'
+  }
+  function restore(t){
+    if(!t.mix)return
+    const now=t.ctx.currentTime
+    ease(t.mix.duck.gain,1,.34,now)
+    ease(t.mix.presence.gain,1,.16,now)
+  }
+  function detach(t,fade=true){
+    clearInterval(tick)
+    if(!t?.node)return
+    t.offset=position(t)
+    const src=t.node,trim=t.gain,now=t.ctx.currentTime
+    t.node=null
+    src.onended=()=>{src.disconnect();trim.disconnect()}
+    const tail=fade&&t.ctx.state==='running'&&now>t.start
+    if(tail)ease(trim.gain,0,.007,now)
+    try{src.stop(now+(tail ? .042 : 0))}catch{}
+    restore(t)
+  }
+  function release(){
+    clearTimeout(closing)
+    clearTimeout(intro)
+    detach(current)
+    current=null
+    display()
+  }
+  // Une fenêtre de 260 ms anticipe la prochaine syllabe. Le relâchement
+  // plus long évite les remontées entre deux mots. Un film est déjà atténué.
+  function balance(t){
+    const samples=t.buffer.getChannelData(0),rate=t.buffer.sampleRate
+    const from=Math.floor(position(t)*rate)
+    const end=Math.min(samples.length,from+Math.round(.26*rate))
+    let power=0
+    for(let i=from;i<end;i+=8)power+=samples[i]*samples[i]
+    const rms=Math.sqrt(power*8/Math.max(1,end-from))
+    const amount=Math.min(1,rms*21)
+    if(t.i>=5&&!reduced())lines.style.setProperty('--volume',.66+.34*amount)
+    const film=t.i<4&&page!=='sheet'
+    const level=film ? .84-.19*amount:t.i===4 ? .80-.27*amount:.28-.119*amount
+    const now=t.ctx.currentTime
+    const param=t.mix.duck.gain
+    ease(param,level,level<param.value ? .075:.42,now)
+    ease(t.mix.presence.gain,1-.42*amount,.09,now)
+  }
+  async function complete(t,src){
+    if(current!==t||src!==t.node)return
+    clearInterval(tick)
+    src.disconnect()
+    t.gain.disconnect()
+    t.node=null
+    restore(t)
+    if(!sound.active||asleep||t.ctx.currentTime<t.start+t.buffer.duration-t.offset-.04){
+      t.offset=0
+      t.status='paused'
+      t.want=false
+      display()
+      return
+    }
+    t.offset=t.buffer.duration
+    t.status='ended'
+    t.want=false
+    if(t.i===4)letterFinished=true
+    display()
+    // La sauvegarde d'un cadeau reste subordonnée à sa révélation visuelle.
+    await memory.hear(t.i)
+    if(current!==t)return
+    links()
+    if(t.i===5&&t.status==='ended'&&panel.open){
+      closing=setTimeout(()=>{if(current===t&&t.status==='ended')closeShow()},1350)
+    }
+  }
+  function play(t){
+    if(current!==t||!t.want||!t.buffer||t.node||!sound.active||asleep)return
+    const mix=sound.narration
+    const ac=mix.context
+    const src=ac.createBufferSource(),trim=ac.createGain()
+    src.buffer=t.buffer
+    const now=ac.currentTime
+    const at=now+.145
+    trim.gain.value=0
+    trim.gain.setTargetAtTime(10**(trims[t.i]/20),at,.009)
+    src.connect(trim)
+    trim.connect(mix.output)
+    if(t.offset>=t.buffer.duration-.01)t.offset=0
+    src.onended=()=>complete(t,src).catch(()=>{})
+    src.start(at,t.offset)
+    Object.assign(t,{ctx:ac,mix,node:src,gain:trim,start:at,status:'playing'})
+    balance(t)
+    display()
+    tick=setInterval(()=>{
+      if(current===t&&t.node){balance(t);display()}
+    },125)
+  }
+  function ensure(t){
+    if(current!==t||asleep||!sound.active)return
+    if(!t.ready){
+      const ctx=sound.narration.context
+      t.ready=get(tracks[t.i]).then(bytes=>{
+        if(current!==t){bytes.fill(0);return}
+        // WebKit accepte les rappels même quand decodeAudioData ne
+        // renvoie pas de promesse. Aucun élément média ni URL blob.
+        let timer
+        return new Promise((ok,fail)=>{
+          timer=setTimeout(()=>fail(Error()),12000)
+          const decode=ctx.decodeAudioData(bytes.buffer,ok,fail)
+          decode?.catch(fail)
+        }).finally(()=>clearTimeout(timer))
+      }).then(buffer=>{
+        if(current!==t)return
+        if(!buffer?.duration)throw Error()
+        t.buffer=buffer
+        if(t.i>=5)waveform(buffer)
+        play(t)
+      }).catch(()=>{
+        if(current!==t)return
+        t.ready=null
+        t.status='error'
+        t.want=false
+        display()
+      })
+    }else if(t.buffer)play(t)
+  }
+  function prepare(i){
+    release()
+    current={i,offset:0,status:'idle',want:false}
+    if(sound.active)ensure(current)
+    display()
+  }
+  function cue(force=false){
+    const t=current
+    if(!t||t.node||t.status==='ended'&&!force)return
+    t.want=force||sound.requested
+    if(t.want){
+      t.status=sound.active?'loading':'blocked'
+      if(sound.active)ensure(t)
+    }
+    display()
+  }
+  function toggle(){
+    const t=current
+    if(!t)return
+    clearTimeout(intro)
+    clearTimeout(closing)
+    if(t.node||t.status==='loading'){
+      t.want=false
+      detach(t)
+      t.status='paused'
+    }else{
+      if(t.status==='ended')t.offset=0
+      if(!sound.active)enable()
+      cue(true)
+    }
+    display()
+  }
+  function activity(active){
+    const t=current
+    if(!t)return
+    if(!active&&t.want){
+      detach(t,!asleep)
+      t.status='blocked'
+    }else if(active&&t.want){
+      t.status='loading'
+      ensure(t)
+    }
+    display()
+  }
+
+  function cancelWait(){
+    launch++
+    clearTimeout(waiting?.timer)
+    waiting=null
+  }
+  function count(){
+    if(!waiting||asleep||waiting.timer!=null)return
+    const job=waiting
+    job.since=performance.now()
+    job.timer=setTimeout(async()=>{
+      if(waiting!==job)return
+      job.timer=null
+      if(asleep||document.hidden)return
+      if(!canPresent()||panel.open){
+        job.left=350
+        count()
+        return
+      }
+      waiting=null
+      const turn=launch
+      const won=await memory.encore().catch(()=>false)
+      if(turn!==launch)return
+      if(won&&!asleep&&!document.hidden&&canPresent())show(5,true)
+      links()
+    },job.left)
+  }
+  function screen(next){
+    const wasReading=page==='reading'
+    page=next
+    if(page==='reading'){
+      letterFinished=false
+      cancelWait()
+    }
+    if(wasReading&&next!=='reading'&&next!=='invite'&&letterFinished&&!memory.state.encore){
+      // Seul le remplacement effectif de la lettre arme le compte à rebours.
+      // Aucun minuteur n'est reconstruit en rechargeant la page.
+      letterFinished=false
+      cancelWait()
+      waiting={left:7000}
+      count()
+    }
+    links()
+    display()
+  }
+  function closeShow(){
+    if(!panel.open)return
+    const end=current?.i
+    if(panel.classList.contains('first'))sound.stop()
+    release()
+    panel.close()
+    for(const bar of lines.children)bar.removeAttribute('style')
+    lines.removeAttribute('style')
+    links()
+    const target=end===5&&page==='album'?$('encore'):$('outtakes')
+    if(!target.hidden)target.focus({preventScroll:true})
+  }
+  function show(i,automatic=false){
+    if(panel.open||!canPresent()||!memory.state.read||memory.state.encore<(i===5?1:2))return
+    cancelWait()
+    const long=automatic&&!reduced()
+    panel.classList.toggle('first',long)
+    panel.classList.toggle('last',i===6)
+    $('postlude-kicker').textContent=i===5?'Après minuit':'Dernière prise'
+    $('postlude-name').textContent=i===5?'Tu croyais que c’était fini ?':'Le bêtisier'
+    panel.showModal()
+    links()
+    prepare(i)
+    $('postlude-name').focus({preventScroll:true})
+    if(!automatic&&!sound.active)enable()
+    if(long)sound.wink()
+    const start=()=>{
+      if(panel.open&&current?.i===i){
+        $('bonus-play').hidden=false
+        cue(!automatic)
+      }
+    }
+    $('bonus-play').hidden=long
+    if(long)intro=setTimeout(start,2350)
+    else start()
+  }
+  function hide(){
+    if(asleep)return
+    asleep=true
+    if(waiting?.timer!=null){
+      clearTimeout(waiting.timer)
+      waiting.left=Math.max(0,waiting.left-(performance.now()-waiting.since))
+      waiting.timer=null
+    }
+    activity(false)
+  }
+  function resume(){
+    if(!asleep)return
+    asleep=false
+    count()
+    if(sound.active)activity(true)
+  }
+  function reset(){
+    cancelWait()
+    letterFinished=false
+    closeShow()
+    release()
+    $('encore').hidden=$('outtakes').hidden=true
+  }
+  $('listening').onclick=$('bonus-play').onclick=toggle
+  $('outtakes').onclick=()=>show(6)
+  $('encore').onclick=()=>show(5)
+  $('bonus-close').onclick=closeShow
+  panel.oncancel=e=>{e.preventDefault();closeShow()}
+  return {activity,prepare,cue,screen,release,hide,resume,reset,links,closeShow,
+    get showing(){return panel.open},
+    get idle(){return current?.status==='idle'},
+    get slot(){return current?.i},
+    get finished(){return current?.status==='ended'}}
+}

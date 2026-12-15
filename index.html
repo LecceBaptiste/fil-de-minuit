@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="effects.css">
   <link rel="stylesheet" href="pages.css">
   <link rel="stylesheet" href="scenes.css">
+  <link rel="stylesheet" href="voices.css">
 </head>
 <body>
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
@@ -77,6 +78,8 @@
     </section>
     <header hidden>
       <button id="sound" class="round" aria-label="Activer le son"><svg><use href="#mute"/></svg></button>
+      <button id="listening" class="listen" hidden><span class="listen-icon" aria-hidden="true"></span><span class="listen-label"></span></button>
+      <button id="outtakes" hidden aria-label="Le bêtisier"><span aria-hidden="true">🥨</span><span>Le bêtisier</span></button>
       <button id="skip" hidden>Passer</button>
       <button id="wallet" class="pill"><svg><use href="#book"/></svg>Mes cadeaux</button>
       <button id="collection" class="pill" hidden><svg><use href="#arrow"/></svg><span>Les cartes</span></button>
@@ -109,6 +112,7 @@
         <div class="bookmark" aria-hidden="true"><svg><use href="#star"/></svg></div>
         <h1 id="album-title" tabindex="-1">Mes cadeaux</h1>
         <button id="album-link" hidden><svg><use href="#post"/></svg><span></span></button>
+        <button id="encore" hidden><svg><use href="#again"/></svg><span>Réécouter la surprise</span></button>
         <div id="items"></div>
         <div id="empty"><p>Tes cadeaux se glisseront ici au fil des découvertes.</p>
           <button class="primary" id="choose">Choisir une carte</button>
@@ -171,6 +175,34 @@
     </div>
     <div id="notice" role="status" hidden></div>
   </main>
+  <dialog id="postlude" aria-labelledby="postlude-name">
+    <button id="bonus-sound" class="round" aria-label="Activer le son"><svg><use href="#mute"/></svg></button>
+    <button id="bonus-close" class="round" aria-label="Fermer"><svg><use href="#cross"/></svg></button>
+    <div class="after-art" aria-hidden="true">
+      <svg viewBox="0 0 360 224">
+        <defs>
+          <linearGradient id="tinsel" x1="0" x2="0.84" y1="0.3" y2="0.8">
+            <stop stop-color="#ad652f"/><stop offset=".26" stop-color="#fff3c1"/>
+            <stop offset=".53" stop-color="#e4a857"/><stop offset=".78" stop-color="#fff0b0"/>
+            <stop offset="1" stop-color="#ad5d27"/>
+          </linearGradient>
+        </defs>
+        <circle class="orbit" cx="180" cy="114" r="101"/>
+        <circle class="ticks" cx="180" cy="114" r="86"/>
+        <path id="secret-knot" class="pretzel" pathLength="1" d="M1 138 C54 109 84 179 143 145 C176 126 222 57 245 91 C269 127 215 160 180 160 C145 160 91 127 115 91 C138 57 184 126 217 145 C276 179 306 109 359 138"/>
+        <use class="leading-star" href="#secret-knot"/>
+        <use href="#star" x="164" y="12" width="32" height="32"/>
+        <use href="#star" x="50" y="105" width="13" height="13"/>
+        <use href="#star" x="282" y="146" width="19" height="19"/>
+      </svg>
+    </div>
+    <div class="after-caption">
+      <p class="edition" id="postlude-kicker"></p>
+      <h2 id="postlude-name" tabindex="-1"></h2>
+    </div>
+    <div id="listening-line" aria-hidden="true"></div>
+    <button id="bonus-play" class="listen"><span class="listen-icon" aria-hidden="true"></span><span class="listen-label"></span></button>
+  </dialog>
   <dialog id="options" aria-labelledby="options-title" class="paper">
     <button class="close" aria-label="Fermer"><svg><use href="#cross"/></svg></button>
     <h2 id="options-title">Paramètres</h2>

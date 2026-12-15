@@ -1,8 +1,9 @@
 // Le magasin ne contient qu'un état authentifié et, sur demande, une CryptoKey.
 const STORE = 'vault'
-const FORMAT = 1
-const empty = () => ({ order: [], entered: false, presented: false, read: false })
-const copy = s => ({ ...s, order: [...s.order] })
+const FORMAT = 2
+const empty = () => ({ order: [], entered: false, presented: false, read: false, heard: [], encore: 0 })
+const copy = s => ({ ...s, order: [...s.order], heard: [...s.heard] })
+const isRecording = i => Number.isInteger(i) && i >= 0 && i < 7
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
   n => n.toString(16).padStart(2, '0')).join('')
 const same = (a, b) => a === b || (a instanceof Uint8Array && b instanceof Uint8Array &&
@@ -84,16 +85,33 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
   if (!id || ids.length !== 4 || new Set(ids).size !== 4 ||
     !ids.every(k => typeof k === 'string' && k)) throw new Error('Collection invalide')
 
+  function available(state, i) {
+    if (i < 4) return state.order.includes(ids[i])
+    if (i === 4) return state.read
+    return state.encore >= (i === 5 ? 1 : 2)
+  }
+
   function unpack(record, local) {
     const { version, collection, order, entered, presented, read, generation } = record
-    if (version !== FORMAT || collection !== id || Object.keys(record).length !== (local ? 7 : 6) ||
+    // Les sauvegardes antérieures aux voix gardent leurs découvertes.
+    // Une lettre déjà lue ne vaut pas une écoute de son message.
+    const legacy = version === 1
+    const fields = (local ? 7 : 6) + (legacy ? 0 : 2)
+    if ((!legacy && version !== FORMAT) || collection !== id || Object.keys(record).length !== fields ||
       !Array.isArray(order) || order.length > 4 || new Set(order).size !== order.length ||
       !order.every(k => ids.includes(k)) || [entered, presented, read].some(b => typeof b !== 'boolean') ||
       (!entered && order.length) || (presented && order.length !== 4) || (read && !presented) ||
       (local && (typeof generation !== 'string' || (generation && !/^[a-f0-9]{32}$/.test(generation))))) {
       throw new Error('Progression invalide')
     }
-    return { order: [...order], entered, presented, read }
+    const { heard, encore } = legacy ? empty() : record
+    const state = { order, entered, presented, read, heard, encore }
+    if (![0,1,2].includes(encore) || !Array.isArray(heard) || heard.length > 7 ||
+      new Set(heard).size !== heard.length || !heard.every(i => isRecording(i) && available(state, i)) ||
+      (encore > 0 && !heard.includes(4)) || (encore === 2) !== heard.includes(5)) {
+      throw new Error('Écoutes invalides')
+    }
+    return copy(state)
   }
 
   const pack = state => ({ version: FORMAT, collection: id, ...copy(state) })
@@ -217,6 +235,28 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
       if (current.order.length !== 4) throw new Error('Collection incomplète')
       return mutate(s => ({ ...s, presented: true, read: true }))
     },
+    async hear(i) {
+      if (!isRecording(i)) throw new Error('Piste inconnue')
+      return mutate(s => {
+        if (available(s, i) && !s.heard.includes(i)) {
+          s.heard.push(i)
+          if (i === 5) s.encore = 2
+        }
+        return s
+      })
+    },
+    async encore() {
+      // L'appelant décide du moment après fermeture de la lettre. Un seul
+      // onglet peut réserver la découverte. Recalculer après chaque conflit.
+      const expected = generation
+      let claimed = false
+      const state = await mutate(s => {
+        claimed = s.encore === 0 && s.read && s.heard.includes(4)
+        if (claimed) s.encore = 1
+        return s
+      })
+      return claimed && !closed && expected === generation && state.encore === 1
+    },
     reset: () => mutate(empty, true),
     backup: () => serial(async () => seal('backup', pack(await update(generation)))),
     async restore(bytes) {
@@ -227,7 +267,9 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
         order: [...new Set([...s.order, ...saved.order])],
         entered: s.entered || saved.entered,
         presented: s.presented || saved.presented,
-        read: s.read || saved.read
+        read: s.read || saved.read,
+        heard: [...new Set([...s.heard, ...saved.heard])],
+        encore: Math.max(s.encore, saved.encore)
       })))
     },
     recall: () => recall(id),
