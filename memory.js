@@ -41,11 +41,14 @@ function get(db, name) {
   })
 }
 
-function commit(db, previous, bytes) {
+function commit(db, previous, bytes, confirm) {
   return transaction(db, 'readwrite', (store, done) => {
     const read = store.get('state')
     read.onsuccess = () => {
       if (!same(read.result, previous)) return done(false)
+      // Une seule transaction peut présenter la surprise. Si le plateau
+      // a été quitté entre-temps, aucune découverte n'est enregistrée.
+      if (confirm && !confirm()) return done(null)
       store.put(bytes, 'state')
       done(true)
     }
@@ -118,6 +121,8 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
 
   const pack = state => ({ version: FORMAT, collection: id, ...copy(state) })
   let current = empty()
+  // Le texte peut déjà être affiché pendant la transaction de sauvegarde.
+  let letterShown = false
   let generation = ''
   let persistent = true
   let closed = false
@@ -160,13 +165,14 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
 
   // La génération change à chaque remise à zéro. Un onglet suspendu ne peut
   // donc pas remettre son ancien ordre lors de sa prochaine écriture.
-  async function update(expected, change, reset = false) {
+  async function update(expected, change, reset = false, confirm) {
     if (expected !== generation) return copy(current)
     if (persistent) {
       try {
         for (;;) {
           const remote = await load()
           const restarted = remote.generation !== generation
+          if (restarted) letterShown = false
           const changed = JSON.stringify(remote.state) !== JSON.stringify(current)
           generation = remote.generation
           current = remote.state
@@ -180,7 +186,9 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
           const bytes = await seal('state', { ...pack(next), generation: epoch })
           // Si un autre onglet nous a devancés, repartir de sa version validée.
           if (closed) return copy(current)
-          if (!await commit(db, remote.bytes, bytes)) continue
+          const result = await commit(db, remote.bytes, bytes, confirm)
+          if (result === null) return copy(current)
+          if (!result) continue
           generation = epoch
           current = next
           notify('refresh')
@@ -191,7 +199,9 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
       }
     }
     if (change) {
-      current = change(copy(current))
+      const next = change(copy(current))
+      if (confirm && !confirm()) return copy(current)
+      current = next
       if (reset) generation = token()
     }
     return copy(current)
@@ -227,7 +237,11 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
   globalThis.document?.addEventListener('visibilitychange', refresh)
 
   return {
-    get state() { return copy(current) },
+    get state() {
+      const state = copy(current)
+      if (letterShown && state.order.length === 4) state.presented = state.read = true
+      return state
+    },
     get persistent() { return persistent },
     enter: () => mutate(s => ({ ...s, entered: true })),
     async discover(key) {
@@ -244,6 +258,7 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
     },
     async read() {
       if (current.order.length !== 4) throw new Error('Collection incomplète')
+      letterShown = true
       return mutate(s => s.read ? s : { ...s, presented: true, read: true })
     },
     async hear(i) {
@@ -256,22 +271,25 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
         return s
       })
     },
-    async encore(leaving = () => false, displayed = false) {
-      // La présentation atteste aussi la lecture de la lettre. Les deux
-      // faits restent cohérents même si la première écriture a échoué.
+    async recordRecap(present) {
+      // Aucune échéance n'est persistée. Le contrôle final est synchrone.
       const expected = generation
-      let claimed = false
-      const state = await mutate(s => {
-        claimed = s.encore === 0 && (s.read || displayed) && s.order.length === 4 && leaving()
-        if (claimed) {
+      let eligible = false, shown = false
+      const confirm = () => eligible && (shown ||= present())
+      await serial(() => update(expected, s => {
+        eligible = s.encore === 0 && (s.read || letterShown) && s.order.length === 4
+        if (eligible) {
           s.presented = s.read = true
           s.encore = 1
         }
         return s
-      })
-      return claimed && !closed && expected === generation && state.encore === 1
+      }, false, confirm))
+      return shown && !closed && expected === generation
     },
-    reset: () => mutate(empty, true),
+    reset() {
+      letterShown = false
+      return mutate(empty, true)
+    },
     backup: () => serial(async () => seal('backup', pack(await update(generation)))),
     async restore(bytes) {
       const expected = generation

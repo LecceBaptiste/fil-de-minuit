@@ -1,7 +1,7 @@
 import {box,importKey,read} from './box.js'
-import {createMemory,recall} from './memory.js?v=final5'
+import {createMemory,recall} from './memory.js?v=plateau6'
 import {createSound} from './sound.js'
-import {createVoices} from './voices.js?v=final5'
+import {createVoices} from './voices.js?v=plateau6'
 import {canFly,fly,durations,refit} from './motion.js'
 import {cues} from './timing.js'
 import {scene,resetStage,warmSet,fadeToGift} from './scenes.js'
@@ -167,6 +167,7 @@ export async function launch(bytes) {
   })
   function lock() {
     locked = true
+    cancelRecap()
     voices.reset()
     sound.disable()
     endTracking()
@@ -282,6 +283,53 @@ export async function launch(bytes) {
     setText('#access-info',remembered?'Tu peux revenir ici sans rescanner ta carte.':'Retrouve tes cadeaux sans rescanner ta carte. Toute personne utilisant ce navigateur déverrouillé pourra aussi les voir.')
   }
   const full=()=>memory.state.order.length===4
+  // Un décompte appartient à une seule visite continue du plateau.
+  // Une navigation ou une interruption invalide aussi un rappel déjà en file.
+  let countdown=null
+  function availableForRecap(){
+    return page==='table'&&!locked&&!task&&!cover&&!openingText&&
+      !document.hidden&&!document.body.classList.contains('away')&&
+      !$('#table').hidden&&!$('#table').inert&&$('#ceremony').hidden&&
+      $('#interlude').hidden&&!$('dialog[open]')&&
+      full()&&memory.state.read&&!voices.discovered
+  }
+  function cancelRecap(){
+    if(!countdown)return
+    clearTimeout(countdown.timer)
+    countdown=null
+    voices.cancelPreview()
+  }
+  function syncRecap(){
+    if(!availableForRecap())return cancelRecap()
+    if(countdown)return
+    const visit=countdown={until:performance.now()+7000}
+    function finish(){
+      if(countdown!==visit)return
+      if(!availableForRecap())return cancelRecap()
+      const left=visit.until-performance.now()
+      if(left>0){
+        visit.timer=setTimeout(finish,Math.ceil(left))
+        return
+      }
+      let shown=false
+      const present=()=>{
+        if(shown)return true
+        if(countdown!==visit||!availableForRecap())return false
+        clearTimeout(visit.timer)
+        countdown=null
+        shown=voices.firstRecap()
+        return shown
+      }
+      // L'arbitrage entre onglets ne doit pas bloquer l'écran si le
+      // stockage est suspendu. Le même contrôle de visite reste obligatoire.
+      visit.timer=setTimeout(present,250)
+      memory.recordRecap(present).then(()=>{
+        if(countdown===visit){cancelRecap();voices.links()}
+      }).catch(present)
+    }
+    visit.timer=setTimeout(finish,7000)
+    voices.previewRecap()
+  }
   function links(){
     const visible=full()
     for(const id of ['#end-link','#album-link']){
@@ -292,6 +340,7 @@ export async function launch(bytes) {
     show('#table .finial',!visible)
     setText('#collection span',visible?'Revoir les cartes':'Les cartes')
     voices.links()
+    syncRecap()
   }
   function view(name) {
     page = name
@@ -328,7 +377,6 @@ export async function launch(bytes) {
   }
   voices=createVoices({
     sound,get,memory,reduced,enable:enableSound,
-    onArrival:()=>toAlbum(),
     canPresent:()=>!locked&&!document.hidden&&(!task||task.failed)&&!openingText&&
       (!cover||!$('#open-envelope').disabled)&&page!=='invite'&&!$('dialog[open]')
   })
@@ -336,7 +384,12 @@ export async function launch(bytes) {
   function route(name,push=false) {
     const n=++counter
     trail.set(n,{name,chosen,zero})
-    history[push?'pushState':'replaceState']({n},'',location.pathname)
+    try{history[push?'pushState':'replaceState']({n},'',location.pathname)}
+    catch(error){
+      trail.delete(n)
+      // Une limitation de l'historique ne doit pas interrompre la découverte.
+      if(error.name!=='SecurityError')throw error
+    }
   }
   const panel=createPanel(get,route,opened)
   function closeDialogs(){
@@ -371,6 +424,7 @@ export async function launch(bytes) {
     $('#prose').style.visibility=''
   }
   function stop(){
+    cancelRecap()
     voices.release()
     if(task) {
       clearTimeout(task.timeout)
@@ -440,6 +494,7 @@ export async function launch(bytes) {
   function envelope(arrive,push=true) {
     if(!full() || cover || task || document.hidden)return
     if(page!=='table')view('table')
+    cancelRecap()
     const animated=arrive&&!reduced()
     const visit=cover={}
     voices.links()
@@ -474,6 +529,7 @@ export async function launch(bytes) {
   async function readLetter(animate=true,fromHistory=false) {
     if(!full()||openingText||document.hidden||task)return
     if(!cover&&!memory.state.read){envelope(false);return}
+    cancelRecap()
     const request=openingText={}
     const fold=cover&&animate&&!reduced()
     $('#open-envelope').disabled=true
@@ -493,13 +549,12 @@ export async function launch(bytes) {
       voices.prepare(4)
       if(!fromHistory)voices.cue()
       $('.writing').setAttribute('aria-label',index.closing)
-      if(!fromHistory){
-        try{route('reading',true)}catch{/* Le texte reste ouvert. */}
-      }
+      if(!fromHistory)route('reading',true)
       focus($('.writing'))
     }catch{
       if(openingText!==request)return
       openingText=null
+      syncRecap()
       $('#ceremony').classList.remove('unsealing')
       $('#open-envelope').disabled=false
       notice('Le courrier n’a pas pu s’ouvrir. Réessaie dans un instant.')
@@ -606,6 +661,7 @@ export async function launch(bytes) {
   }
   async function openCard(i,kind) {
     if (task || !ready(cards[i])) return
+    cancelRecap()
     const c=cards[i]
     chosen=i
     const t=task={i,kind,skip:false}
@@ -700,7 +756,8 @@ export async function launch(bytes) {
   document.addEventListener('click',e=>{
     if(!e.isTrusted||e.target.closest('#sound,#bonus-sound,#audible,#silent,#listening,#bonus-play,#bonus-close'))return
     // Au retour, le navigateur reste silencieux jusqu'à une ouverture explicite.
-    if(!sound.requested&&pref('silent')==='0'&&e.target.closest('.tile,#open-envelope,#replay,#end-link,#album-link')){
+    const returning=e.target.closest('#collection,#from-letter,#end-back,#back')&&memory.state.read&&!voices.discovered
+    if(!sound.requested&&pref('silent')==='0'&&(returning||e.target.closest('.tile,#open-envelope,#replay,#end-link,#album-link'))){
       sound.enable()
     }else sound.retry()
   },true)
@@ -712,15 +769,7 @@ export async function launch(bytes) {
       if(voices.idle&&(voices.showing||page==='sheet'||page==='reading'))voices.cue()
     }
   }
-  // Seul le bouton de la lettre ouverte mène à la première surprise.
-  // La navigation par historique et les autres sorties ne passent pas ici.
-  $('#wallet').onclick=event=>{
-    if(voices.showing||locked)return
-    if(page!=='reading'||!full()||voices.discovered||!$('#body-copy').textContent)return toAlbum()
-    // Ouvrir et amorcer le son dans le geste. La sauvegarde suit l'affichage.
-    if(!sound.requested&&pref('silent')==='0')enableSound()
-    voices.firstRecap(event)
-  }
+  $('#wallet').onclick=()=>{if(!voices.showing&&!locked)toAlbum()}
   $('#collection').onclick=$('#choose').onclick=$('#back').onclick=()=>toTable()
   $('#skip').onclick=skip
   $('#replay').onclick=()=>openCard(chosen,'replay')
@@ -797,6 +846,15 @@ export async function launch(bytes) {
     const ok=$('#code').value===index.resetCode
     $('#code').value=''
     if(!ok){setText('#wrong','Code incorrect.');focus($('#code'));return}
+    // Marqueur du code réellement exécuté, visible uniquement après le code.
+    let version=$('#edition-check')
+    if(!version){
+      version=document.createElement('small')
+      version.id='edition-check'
+      $('#advanced').append(version)
+    }
+    version.textContent='Version Plateau 6 · '+memory.state.order.length+'/4 · '+
+      (memory.state.read?'Lettre ouverte':'Lettre fermée')
     show('#code-form',false)
     show('#advanced',true)
     focus($('#export'))
@@ -808,6 +866,7 @@ export async function launch(bytes) {
   }
   $('#reset').onclick=async()=>{
     $('#reset').disabled=true
+    cancelRecap()
     voices.reset()
     await memory.reset()
     initial()
@@ -841,6 +900,7 @@ export async function launch(bytes) {
   function panelIsUp(){return $('#panel').open}
   function conceal() {
     document.body.classList.add('away')
+    cancelRecap()
     voices.hide()
     sound.suspend()
     if(dialog.open||forget.open){closeDialogs();route('album')}
@@ -857,6 +917,7 @@ export async function launch(bytes) {
       sound.resume()
       if(task?.interrupted)skip()
       celebrate()
+      syncRecap()
     }
   }
   document.addEventListener('visibilitychange',()=>document.hidden?conceal():resume())

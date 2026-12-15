@@ -34,9 +34,9 @@ function bonusFade(param,target,now,duration){
 
 // Une seule prise décodée à la fois. La lecture d'une source arrêtée ne peut
 // jamais être validée par l'événement ended envoyé ensuite par le navigateur.
-export function createVoices({sound,get,memory,canPresent,reduced,enable,onArrival}) {
+export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
   const panel=$('postlude')
-  let current=null,page='',tick,closing,intro,interrupted,firstVisit=null
+  let current=null,page='',tick,closing,intro,interrupted
   // L'interface ne dépend pas du temps de réponse du stockage chiffré.
   let seen=0
   const progress=()=>Math.max(seen,memory.state.encore)
@@ -267,11 +267,9 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
     links()
     display()
   }
-  function closeShow(navigate=true){
+  function closeShow(refocus=true){
     if(!panel.open)return
     const end=current?.i
-    const arrival=firstVisit&&navigate
-    firstVisit=null
     if(panel.classList.contains('first'))sound.stop()
     release()
     if(panel.dataset.inline){
@@ -289,15 +287,21 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
     }
     for(const bar of lines.children)bar.removeAttribute('style')
     lines.removeAttribute('style')
-    if(arrival)return onArrival()
+    // Le plateau reste en place sous la première projection.
     links()
     const target=end===5?$('encore'):$('outtakes')
-    if(!target.hidden)target.focus({preventScroll:true})
+    if(refocus&&!target.hidden)target.focus({preventScroll:true})
   }
-  function show(i,gesture=null){
-    if(panel.open)return false
-    const first=!!gesture
-    if(!first&&(!canPresent()||progress()<(i===5?1:2)))return false
+  function previewRecap(){
+    // Préparer le tampon pendant l'attente, sans programmer de lecture.
+    if(!current&&sound.active)prepare(5)
+  }
+  function cancelPreview(){
+    if(current?.i===5&&!panel.open)release()
+  }
+  function show(i,first=false){
+    if(panel.open||!canPresent())return false
+    if(first ? (page!=='table'||progress()>0) : progress()<(i===5?1:2))return false
     const long=i===5&&!reduced()
     panel.classList.toggle('first',long)
     panel.classList.toggle('last',i===6)
@@ -310,21 +314,17 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
       document.querySelector('main').inert=true
       panel.setAttribute('open','')
     }
-    if(first){
-      const visit=firstVisit={x:gesture.clientX,y:gesture.clientY,at:gesture.timeStamp}
-      seen=1
-      memory.encore(()=>true,true).then(won=>{
-        // Deux onglets ont pu recevoir le geste au même instant.
-        if(!won&&firstVisit===visit&&memory.state.encore)closeShow()
-      }).catch(()=>{})
-    }
     if(!first&&current&&current.i<=4){
       const {i,status}=current
       interrupted={i,offset:position(current),want:false,
         status:current.want||current.node?'paused':status}
     }
+    if(!first||current?.i!==5)prepare(i)
+    if(first){
+      seen=1
+      sound.retry()
+    }
     links()
-    prepare(i)
     if(!first&&!sound.active)enable()
     if(long)try{sound.wink()}catch{/* La voix reste prioritaire. */}
     cue(!first)
@@ -354,15 +354,10 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable,onArriv
   $('listening').onclick=$('bonus-play').onclick=toggle
   $('outtakes').onclick=()=>show(6)
   $('encore').onclick=()=>show(5)
-  $('bonus-close').onclick=e=>{
-    // Sur mobile la croix peut se trouver exactement sous le second tap.
-    const v=firstVisit
-    if(v&&e.detail&&e.timeStamp-v.at<450&&Math.hypot(e.clientX-v.x,e.clientY-v.y)<24)return
-    closeShow()
-  }
+  $('bonus-close').onclick=()=>closeShow()
   panel.oncancel=e=>{e.preventDefault();closeShow()}
   return {activity,prepare,cue,screen,release,hide,resume,reset,links,closeShow,
-    firstRecap:gesture=>page==='reading'&&!progress()&&show(5,gesture),
+    previewRecap,cancelPreview,firstRecap:()=>show(5,true),
     get discovered(){return progress()>0},
     get showing(){return panel.open},
     get idle(){return current?.status==='idle'},

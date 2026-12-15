@@ -17,7 +17,7 @@
       bytes = Uint8Array.from(raw, c => c.charCodeAt(0))
     }
     token = ''
-    const [mod] = await Promise.all([import('./app.js?v=final5'),ready])
+    const [mod] = await Promise.all([import('./app.js?v=plateau6'),ready])
     await mod.launch(bytes)
   }
   function scan() {
