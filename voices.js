@@ -19,6 +19,19 @@ function ease(param,level,tau,at){
   param.setTargetAtTime(level,at,tau)
 }
 
+// Une courbe en S sur l'horloge audio. Une pause ou une reprise peut
+// l'interrompre à tout moment sans saut de volume.
+function bonusFade(param,target,now,duration){
+  const start=param.value
+  param.cancelScheduledValues(now)
+  param.setValueAtTime(start,now)
+  for(let i=1;i<=24;i++){
+    const x=i/24
+    const weight=x*x*(3-2*x)
+    param.linearRampToValueAtTime(start*(1-weight)+target*weight,now+duration*x)
+  }
+}
+
 // Une seule prise décodée à la fois. La lecture d'une source arrêtée ne peut
 // jamais être validée par l'événement ended envoyé ensuite par le navigateur.
 export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
@@ -77,7 +90,8 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
   function restore(t){
     if(!t.mix)return
     const now=t.ctx.currentTime
-    ease(t.mix.duck.gain,1,.34,now)
+    if(t.i>=5)bonusFade(t.mix.duck.gain,1,now,1.35)
+    else ease(t.mix.duck.gain,1,.34,now)
     ease(t.mix.presence.gain,1,.16,now)
   }
   function detach(t,fade=true){
@@ -110,11 +124,13 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
     const rms=Math.sqrt(power*8/Math.max(1,end-from))
     const amount=Math.min(1,rms*21)
     if(t.i>=5&&!reduced())lines.style.setProperty('--volume',.66+.34*amount)
-    const film=t.i<4&&page!=='sheet'
-    const level=film ? .84-.19*amount:t.i===4 ? .80-.27*amount:.28-.119*amount
     const now=t.ctx.currentTime
-    const param=t.mix.duck.gain
-    ease(param,level,level<param.value ? .075:.42,now)
+    if(t.i<5){
+      const film=t.i<4&&page!=='sheet'
+      const level=film ? .84-.19*amount:t.i===4 ? .80-.27*amount:.28-.119*amount
+      const param=t.mix.duck.gain
+      ease(param,level,level<param.value ? .075:.42,now)
+    }
     ease(t.mix.presence.gain,1-.42*amount,.09,now)
   }
   async function complete(t,src){
@@ -151,7 +167,11 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
     const src=ac.createBufferSource(),trim=ac.createGain()
     src.buffer=t.buffer
     const now=ac.currentTime
-    const at=now+.145
+    // Pour les deux bonus, atteindre 0,1 % avant la première syllabe
+    // et tenir ce niveau même pendant les respirations.
+    const bonus=t.i>=5
+    const at=now+(bonus ? .54 : .145)
+    if(bonus)bonusFade(mix.duck.gain,.001,now,.48)
     trim.gain.value=0
     trim.gain.setTargetAtTime(10**(trims[t.i]/20),at,.009)
     src.connect(trim)
