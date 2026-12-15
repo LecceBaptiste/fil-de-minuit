@@ -155,6 +155,7 @@ export async function launch(bytes) {
     onForgotten:lock,
     onExternal(state,reset) {
       if (reset) initial()
+      else if(task)voices?.links()
       else if(!task&&page){
         if(page==='invite'&&state.entered){view('table');route('table')}
         if(page==='album')album()
@@ -327,8 +328,9 @@ export async function launch(bytes) {
   }
   voices=createVoices({
     sound,get,memory,reduced,enable:enableSound,
-    canPresent:()=>!locked&&!document.hidden&&!task&&!cover&&!openingText&&
-      (page==='table'||page==='album')&&!$('dialog[open]')
+    withSound:()=>pref('silent')==='0',
+    canPresent:()=>!locked&&!document.hidden&&(!task||task.failed)&&!openingText&&
+      (!cover||!$('#open-envelope').disabled)&&page!=='invite'&&!$('dialog[open]')
   })
   history.scrollRestoration='manual'
   function route(name,push=false) {
@@ -707,7 +709,7 @@ export async function launch(bytes) {
     if(sound.active)sound.disable()
     else {
       sound.enable()
-      if(voices.idle&&(page==='sheet'||page==='reading'))voices.cue()
+      if(voices.idle&&(voices.showing||page==='sheet'||page==='reading'))voices.cue()
     }
   }
   $('#wallet').onclick=()=>toAlbum()

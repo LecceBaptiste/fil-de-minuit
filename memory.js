@@ -1,7 +1,8 @@
 // Le magasin ne contient qu'un état authentifié et, sur demande, une CryptoKey.
 const STORE = 'vault'
-const FORMAT = 2
-const empty = () => ({ order: [], entered: false, presented: false, read: false, heard: [], encore: 0 })
+const FORMAT = 3
+const empty = () => ({ order: [], entered: false, presented: false, read: false, heard: [], encore: 0, due: 0 })
+const deadline = () => Date.now() + 7000
 const copy = s => ({ ...s, order: [...s.order], heard: [...s.heard] })
 const isRecording = i => Number.isInteger(i) && i >= 0 && i < 7
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
@@ -96,8 +97,8 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
     // Les sauvegardes antérieures aux voix gardent leurs découvertes.
     // Une lettre déjà lue ne vaut pas une écoute de son message.
     const legacy = version === 1
-    const fields = (local ? 7 : 6) + (legacy ? 0 : 2)
-    if ((!legacy && version !== FORMAT) || collection !== id || Object.keys(record).length !== fields ||
+    const fields = (local ? 7 : 6) + (legacy ? 0 : 2) + (version === FORMAT ? 1 : 0)
+    if (![1,2,FORMAT].includes(version) || collection !== id || Object.keys(record).length !== fields ||
       !Array.isArray(order) || order.length > 4 || new Set(order).size !== order.length ||
       !order.every(k => ids.includes(k)) || [entered, presented, read].some(b => typeof b !== 'boolean') ||
       (!entered && order.length) || (presented && order.length !== 4) || (read && !presented) ||
@@ -105,10 +106,13 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
       throw new Error('Progression invalide')
     }
     const { heard, encore } = legacy ? empty() : record
-    const state = { order, entered, presented, read, heard, encore }
+    const pending = read && encore === 0
+    const due = version === FORMAT ? record.due : pending ? deadline() : 0
+    const state = { order, entered, presented, read, heard, encore, due }
     if (![0,1,2].includes(encore) || !Array.isArray(heard) || heard.length > 7 ||
       new Set(heard).size !== heard.length || !heard.every(i => isRecording(i) && available(state, i)) ||
-      (encore > 0 && !heard.includes(4)) || (encore === 2) !== heard.includes(5)) {
+      !Number.isSafeInteger(due) || (pending ? due <= 0 : due !== 0) ||
+      (encore > 0 && (!read || (version === 2 && !heard.includes(4)))) || (encore === 2) !== heard.includes(5)) {
       throw new Error('Écoutes invalides')
     }
     return copy(state)
@@ -137,10 +141,20 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
   }
 
   async function load() {
-    const bytes = await get(db, 'state')
-    if (bytes === undefined) return { state: empty(), generation: '', bytes }
-    const data = await unseal('state', bytes)
-    return { state: unpack(data, true), generation: data.generation, bytes }
+    for (;;) {
+      const bytes = await get(db, 'state')
+      if (bytes === undefined) return { state: empty(), generation: '', bytes }
+      const data = await unseal('state', bytes)
+      const state = unpack(data, true)
+      // Une ancienne visite bloquée après la cinquième découverte reçoit
+      // une seule échéance commune à tous les onglets, même après rechargement.
+      if (data.version < FORMAT && state.due) {
+        const next = await seal('state', { ...pack(state), generation: data.generation })
+        if (!await commit(db, bytes, next)) continue
+        return { state, generation: data.generation, bytes: next }
+      }
+      return { state, generation: data.generation, bytes }
+    }
   }
 
   function notify(message) {
@@ -233,7 +247,8 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
     },
     async read() {
       if (current.order.length !== 4) throw new Error('Collection incomplète')
-      return mutate(s => ({ ...s, presented: true, read: true }))
+      const due = deadline()
+      return mutate(s => s.read ? s : { ...s, presented: true, read: true, due })
     },
     async hear(i) {
       if (!isRecording(i)) throw new Error('Piste inconnue')
@@ -245,14 +260,18 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
         return s
       })
     },
-    async encore() {
-      // L'appelant décide du moment après fermeture de la lettre. Un seul
-      // onglet peut réserver la découverte. Recalculer après chaque conflit.
+    async encore(ready = () => true) {
+      // Réserver une seule présentation entre tous les onglets. La découverte
+      // de la lettre et l'écoute de sa voix sont deux événements indépendants.
       const expected = generation
       let claimed = false
       const state = await mutate(s => {
-        claimed = s.encore === 0 && s.read && s.heard.includes(4)
-        if (claimed) s.encore = 1
+        claimed = s.encore === 0 && s.read && s.order.length === 4 &&
+          s.due > 0 && Date.now() >= s.due && ready()
+        if (claimed) {
+          s.encore = 1
+          s.due = 0
+        }
         return s
       })
       return claimed && !closed && expected === generation && state.encore === 1
@@ -269,7 +288,8 @@ export async function createMemory({ id, ids, seal, unseal, onExternal, onVolati
         presented: s.presented || saved.presented,
         read: s.read || saved.read,
         heard: [...new Set([...s.heard, ...saved.heard])],
-        encore: Math.max(s.encore, saved.encore)
+        encore: Math.max(s.encore, saved.encore),
+        due: s.encore || saved.encore ? 0 : s.due || saved.due
       })))
     },
     recall: () => recall(id),

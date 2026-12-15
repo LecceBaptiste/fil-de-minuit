@@ -34,10 +34,10 @@ function bonusFade(param,target,now,duration){
 
 // Une seule prise décodée à la fois. La lecture d'une source arrêtée ne peut
 // jamais être validée par l'événement ended envoyé ensuite par le navigateur.
-export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
+export function createVoices({sound,get,memory,canPresent,reduced,enable,withSound=()=>false}) {
   const panel=$('postlude')
-  let current=null,page='',tick,closing,intro,waiting,launch=0
-  let asleep=document.hidden,letterFinished=false
+  let current=null,page='',tick,closing,intro,waiting,interrupted
+  let asleep=document.hidden
   const lines=$('listening-line')
   for(let i=0;i<41;i++){
     const v=document.createElement('i')
@@ -82,6 +82,7 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
   }
   function links(){
     const s=memory.state
+    schedule(s)
     const shelf=(page==='table'||page==='album')&&canPresent()&&!panel.open
     $('outtakes').hidden=!(shelf&&s.encore===2)
     $('encore').hidden=!(page==='album'&&s.encore>0)
@@ -150,7 +151,6 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
     t.offset=t.buffer.duration
     t.status='ended'
     t.want=false
-    if(t.i===4)letterFinished=true
     display()
     // La sauvegarde d'un cadeau reste subordonnée à sa révélation visuelle.
     await memory.hear(t.i)
@@ -261,46 +261,43 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
   }
 
   function cancelWait(){
-    launch++
     clearTimeout(waiting?.timer)
     waiting=null
   }
-  function count(){
-    if(!waiting||asleep||waiting.timer!=null)return
-    const job=waiting
-    job.since=performance.now()
-    job.timer=setTimeout(async()=>{
-      if(waiting!==job)return
-      job.timer=null
-      if(asleep||document.hidden)return
-      if(!canPresent()||panel.open){
-        job.left=350
-        count()
-        return
+  // L'échéance vient de la première apparition du texte et survit à la
+  // navigation. Un film peut différer la fenêtre, jamais réarmer les 7 s.
+  const ready=()=>!asleep&&!document.hidden&&!panel.open&&canPresent()
+  function schedule(s){
+    if(!s.read||s.order.length!==4||page==='invite')return cancelWait()
+    if(waiting?.busy)return
+    if(!waiting?.won){
+      if(s.encore||!s.due)return cancelWait()
+      if(waiting?.due!==s.due){
+        cancelWait()
+        waiting={due:s.due}
       }
-      waiting=null
-      const turn=launch
-      const won=await memory.encore().catch(()=>false)
-      if(turn!==launch)return
-      if(won&&!asleep&&!document.hidden&&canPresent())show(5,true)
-      links()
-    },job.left)
+    }
+    const job=waiting
+    if(asleep||document.hidden||job.timer!=null)return
+    const left=Math.max(0,job.due-Date.now())
+    job.timer=setTimeout(()=>present(job),left||(!ready()?100:0))
+  }
+  async function present(job){
+    if(job!==waiting)return
+    job.timer=null
+    if(ready()&&!job.won&&Date.now()>=job.due){
+      job.busy=true
+      job.won=await memory.encore(()=>job===waiting&&ready()).catch(()=>false)
+      job.busy=false
+      if(job!==waiting)return
+    }
+    // L'écran ou la visibilité peuvent avoir changé pendant l'écriture
+    // chiffrée. Attendre l'affichage effectif dans l'onglet sélectionné.
+    if(job.won&&ready())show(5,true)
+    links()
   }
   function screen(next){
-    const wasReading=page==='reading'
     page=next
-    if(page==='reading'){
-      letterFinished=false
-      cancelWait()
-    }
-    if(wasReading&&next!=='reading'&&next!=='invite'&&letterFinished&&!memory.state.encore){
-      // Seul le remplacement effectif de la lettre arme le compte à rebours.
-      // Aucun minuteur n'est reconstruit en rechargeant la page.
-      letterFinished=false
-      cancelWait()
-      waiting={left:7000}
-      count()
-    }
     links()
     display()
   }
@@ -310,6 +307,13 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
     if(panel.classList.contains('first'))sound.stop()
     release()
     panel.close()
+    // Garder le texte et la position de défilement, avec reprise manuelle
+    // de la voix interrompue.
+    if(interrupted){
+      current=interrupted
+      interrupted=null
+      display()
+    }
     for(const bar of lines.children)bar.removeAttribute('style')
     lines.removeAttribute('style')
     links()
@@ -318,34 +322,32 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
   }
   function show(i,automatic=false){
     if(panel.open||!canPresent()||!memory.state.read||memory.state.encore<(i===5?1:2))return
-    cancelWait()
     const long=automatic&&!reduced()
     panel.classList.toggle('first',long)
     panel.classList.toggle('last',i===6)
     $('postlude-kicker').textContent=i===5?'Après minuit':'Dernière prise'
     $('postlude-name').textContent=i===5?'Tu croyais que c’était fini ?':'Le bêtisier'
     panel.showModal()
+    cancelWait()
+    if(current&&current.i<=4){
+      const {i,status}=current
+      interrupted={i,offset:position(current),want:false,
+        status:current.want||current.node?'paused':status}
+    }
     links()
     prepare(i)
     $('postlude-name').focus({preventScroll:true})
-    if(!automatic&&!sound.active)enable()
+    if(!sound.active&&(!automatic||withSound()))enable()
     if(long)sound.wink()
-    const start=()=>{
-      if(panel.open&&current?.i===i){
-        $('bonus-play').hidden=false
-        cue(!automatic)
-      }
-    }
-    $('bonus-play').hidden=long
-    if(long)intro=setTimeout(start,2350)
-    else start()
+    cue(!automatic)
+    $('bonus-play').hidden=long&&sound.active
+    if($('bonus-play').hidden)intro=setTimeout(()=>{$('bonus-play').hidden=false},2350)
   }
   function hide(){
     if(asleep)return
     asleep=true
     if(waiting?.timer!=null){
       clearTimeout(waiting.timer)
-      waiting.left=Math.max(0,waiting.left-(performance.now()-waiting.since))
       waiting.timer=null
     }
     activity(false)
@@ -353,13 +355,14 @@ export function createVoices({sound,get,memory,canPresent,reduced,enable}) {
   function resume(){
     if(!asleep)return
     asleep=false
-    count()
+    links()
     if(sound.active)activity(true)
   }
   function reset(){
     cancelWait()
-    letterFinished=false
+    interrupted=null
     closeShow()
+    cancelWait()
     release()
     $('encore').hidden=$('outtakes').hidden=true
   }
